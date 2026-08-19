@@ -144,7 +144,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
         bindExpressiveCardBackground();
         bindAlarmLabel(context, alarm);
-        bindClock(alarm);
+        bindClock(alarm, alarmInstance);
         bindTags(context, alarm);
         bindOnOffSwitch(alarm);
         bindRepeatText(context, alarm, alarmInstance);
@@ -264,9 +264,12 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         });
     }
 
-    private void bindClock(Alarm alarm) {
+    private void bindClock(Alarm alarm, AlarmInstance alarmInstance) {
         mBinding.digitalClock.refreshFormat();
-        mBinding.digitalClock.setTime(alarm.hour, alarm.minutes);
+        // Show when the alarm will actually ring next (instance / snooze / interval drift),
+        // not only the configured template hour:minute.
+        final Calendar next = alarm.getSortableNextAlarmTime(alarmInstance, Calendar.getInstance());
+        mBinding.digitalClock.setTime(next.get(Calendar.HOUR_OF_DAY), next.get(Calendar.MINUTE));
     }
 
     private void bindRepeatText(Context context, Alarm alarm, AlarmInstance alarmInstance) {
@@ -306,31 +309,43 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
     }
 
     private void bindUpcomingDate(Alarm alarm, AlarmInstance alarmInstance) {
-        if (alarmInstance == null || !alarm.enabled || !alarm.daysOfWeek.isRepeating()) {
+        // Keep the large clock size consistent for every row; the date sits on its own line.
+        mBinding.digitalClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
+
+        if (!alarm.enabled) {
             mBinding.upcomingDate.setVisibility(GONE);
-            mBinding.digitalClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
             return;
         }
 
-        Calendar nextAlarmTime = alarm.getNextAlarmTimeCalendar(alarmInstance);
+        final Calendar now = Calendar.getInstance();
+        final Calendar nextAlarmTime = alarm.getSortableNextAlarmTime(alarmInstance, now);
 
-        long diffInMillis = nextAlarmTime.getTimeInMillis() - System.currentTimeMillis();
-        long diffInDays = TimeUnit.MILLISECONDS.toDays(diffInMillis);
+        // Weekday repeats: days-of-week line covers near-term days; only show a date far out.
+        // Interval / dated alarms: show the date whenever the next ring is not today, so a
+        // drifted time like 00:40 is not mistaken for tonight.
+        final boolean showDate;
+        if (alarm.daysOfWeek.isRepeating() && !alarm.isIntervalRepeating()) {
+            final long diffInDays = TimeUnit.MILLISECONDS.toDays(
+                nextAlarmTime.getTimeInMillis() - now.getTimeInMillis());
+            showDate = diffInDays >= 6;
+        } else {
+            showDate = !isSameCalendarDay(now, nextAlarmTime);
+        }
 
-        if (diffInDays < 6) {
+        if (!showDate) {
             mBinding.upcomingDate.setVisibility(GONE);
-            mBinding.digitalClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
             return;
         }
 
-        mLocalCalendar.setTimeInMillis(System.currentTimeMillis());
-        boolean isDifferentYear = mLocalCalendar.get(Calendar.YEAR) != nextAlarmTime.get(Calendar.YEAR);
+        boolean isDifferentYear = now.get(Calendar.YEAR) != nextAlarmTime.get(Calendar.YEAR);
         String formattedDate = DateFormat.format(isDifferentYear ? mDatePatternWithYear : mDatePattern, nextAlarmTime).toString();
         mBinding.upcomingDate.setText(FormattedTextUtils.capitalizeFirstLetter(formattedDate, mLocale));
         mBinding.upcomingDate.setVisibility(VISIBLE);
+    }
 
-        boolean hasLabel = alarm.label != null && !alarm.label.isEmpty();
-        mBinding.digitalClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, hasLabel ? 32 : 48);
+    private static boolean isSameCalendarDay(Calendar a, Calendar b) {
+        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
+            && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
     }
 
     private void bindPreemptiveDismissButton(Context context, Alarm alarm, AlarmInstance alarmInstance) {

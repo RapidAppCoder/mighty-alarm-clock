@@ -1123,9 +1123,13 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
                     firstOccurrence.set(Calendar.MINUTE, minutes);
                 }
 
-                if (firstOccurrence.getTimeInMillis() > currentTime.getTimeInMillis()) {
-                    return firstOccurrence;
+                // If the chosen first clock time is already past, roll forward day by day at
+                // the same hour:minute (do NOT use "now + interval" — that ignores the time
+                // the user just picked and makes edits appear to "snap" to drifting times).
+                while (firstOccurrence.getTimeInMillis() <= currentTime.getTimeInMillis()) {
+                    firstOccurrence.add(Calendar.DAY_OF_YEAR, 1);
                 }
+                return firstOccurrence;
             }
 
             nextInstanceTime.add(Calendar.MINUTE, Math.max(1, repeatIntervalMinutes));
@@ -1254,7 +1258,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         result.set(Calendar.SECOND, 0);
         result.set(Calendar.MILLISECOND, 0);
 
-        if (daysOfWeek.isRepeating()) {
+        if (daysOfWeek.isRepeating() || isIntervalRepeating()) {
             return getNextAlarmTime(now);
         } else {
             if (isSpecifiedDate()) {
