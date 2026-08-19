@@ -23,15 +23,28 @@
         android:paddingBottom="2dp"
         app:layout_constraintTop_toTopOf="parent">
 
-        <EditText
-            android:id="@+id/alarm_search_edit_text"
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/alarm_search_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="40dp"
-            android:hint="@string/mighty_search_alarms_hint"
-            android:inputType="text"
-            android:maxLines="1"
-            android:importantForAutofill="no" />
+            app:boxBackgroundMode="none"
+            app:endIconMode="clear_text"
+            app:hintEnabled="false">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/alarm_search_edit_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:hint="@string/mighty_search_alarms_hint"
+                android:inputType="text"
+                android:imeOptions="actionSearch"
+                android:maxLines="1"
+                android:dropDownAnchor="@id/alarm_search_layout"
+                android:dropDownWidth="match_parent"
+                android:importantForAutofill="no" />
+
+        </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Row 1: filter chips + reset -->
         <HorizontalScrollView

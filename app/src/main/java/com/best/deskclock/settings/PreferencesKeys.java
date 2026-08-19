@@ -375,6 +375,7 @@ public class PreferencesKeys {
     public static final String KEY_ALARM_LIST_FILTER_ONE_SHOT = "key_alarm_list_filter_one_shot";
     public static final String KEY_ALARM_LIST_EXTRA_SORT = "key_alarm_list_extra_sort";
     public static final String KEY_ALARM_LIST_FILTER_TAG_ID = "key_alarm_list_filter_tag_id";
+    public static final String KEY_ALARM_LIST_SEARCH_HISTORY = "key_alarm_list_search_history";
 
     // ****************
     // ** FILE NAMES **

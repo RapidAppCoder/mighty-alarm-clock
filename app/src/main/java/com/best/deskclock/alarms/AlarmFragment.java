@@ -20,6 +20,7 @@ import static com.best.deskclock.settings.PreferencesKeys.KEY_ALARM_LIST_FILTER_
 import static com.best.deskclock.settings.PreferencesKeys.KEY_ALARM_LIST_FILTER_ONE_SHOT;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_ALARM_LIST_FILTER_REPEATING;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_ALARM_LIST_FILTER_TAG_ID;
+import static com.best.deskclock.settings.PreferencesKeys.KEY_ALARM_LIST_SEARCH_HISTORY;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING;
 import static com.best.deskclock.uidata.UiDataModel.Tab.ALARMS;
 
@@ -43,6 +44,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ImageView;
@@ -96,6 +98,9 @@ import com.best.deskclock.utils.Utils;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.timepicker.MaterialTimePicker;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -123,6 +128,8 @@ public final class AlarmFragment extends DeskClockFragment
     private static final String KEY_SELECTED_ALARM = "key_selected_alarm";
 
     private static final String KEY_SIDE_BUTTONS_VISIBLE = "side_buttons_visible";
+
+    private static final int SEARCH_HISTORY_MAX = 10;
 
     private AlarmFragmentBinding mBinding;
 
@@ -166,6 +173,8 @@ public final class AlarmFragment extends DeskClockFragment
     // Search/filter state (persisted to SharedPreferences so it survives app restarts)
     private List<AlarmItemHolder> mAllItemHolders = new ArrayList<>();
     private String mSearchQuery = "";
+    private final List<String> mSearchHistory = new ArrayList<>();
+    private ArrayAdapter<String> mSearchHistoryAdapter;
     private boolean mFilterEnabledOnly = false;
     private boolean mFilterRepeatingOnly = false;
     private boolean mFilterOneShotOnly = false;
@@ -319,6 +328,12 @@ public final class AlarmFragment extends DeskClockFragment
      */
     private void setupFilterBar() {
         restoreFilterStateFromPrefs();
+        restoreSearchHistoryFromPrefs();
+
+        mSearchHistoryAdapter = new ArrayAdapter<>(requireContext(),
+            android.R.layout.simple_dropdown_item_1line, new ArrayList<>(mSearchHistory));
+        mBinding.alarmSearchEditText.setAdapter(mSearchHistoryAdapter);
+        mBinding.alarmSearchEditText.setThreshold(0);
 
         mBinding.alarmSearchEditText.addTextChangedListener(new TextWatcher() {
             @Override
@@ -335,6 +350,38 @@ public final class AlarmFragment extends DeskClockFragment
             @Override
             public void afterTextChanged(Editable s) {
             }
+        });
+
+        mBinding.alarmSearchEditText.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                || actionId == EditorInfo.IME_ACTION_DONE) {
+                rememberSearchQuery();
+                mBinding.alarmSearchEditText.dismissDropDown();
+                return true;
+            }
+            return false;
+        });
+
+        mBinding.alarmSearchEditText.setOnFocusChangeListener((v, hasFocus) -> {
+            if (mRestoringFilterUi) {
+                return;
+            }
+            if (hasFocus) {
+                showSearchHistoryDropdown();
+            } else {
+                rememberSearchQuery();
+            }
+        });
+
+        mBinding.alarmSearchEditText.setOnClickListener(v -> {
+            if (!mRestoringFilterUi) {
+                showSearchHistoryDropdown();
+            }
+        });
+
+        mBinding.alarmSearchEditText.setOnItemClickListener((parent, view, position, id) -> {
+            rememberSearchQuery();
+            mBinding.alarmSearchEditText.dismissDropDown();
         });
 
         mRestoringFilterUi = true;
@@ -446,6 +493,7 @@ public final class AlarmFragment extends DeskClockFragment
         mSearchQuery = "";
 
         mBinding.alarmSearchEditText.setText("");
+        mBinding.alarmSearchEditText.dismissDropDown();
         mBinding.alarmFilterChipEnabled.setChecked(false);
         mBinding.alarmFilterChipRepeating.setChecked(false);
         mBinding.alarmFilterChipOneShot.setChecked(false);
@@ -470,6 +518,76 @@ public final class AlarmFragment extends DeskClockFragment
             || mFilterTagId != FILTER_TAG_ALL
             || (mSearchQuery != null && !mSearchQuery.trim().isEmpty());
         mBinding.alarmFilterChipReset.setVisibility(hasActiveFilter ? VISIBLE : GONE);
+    }
+
+    private void restoreSearchHistoryFromPrefs() {
+        mSearchHistory.clear();
+        final String raw = mPrefs.getString(KEY_ALARM_LIST_SEARCH_HISTORY, "[]");
+        try {
+            final JSONArray array = new JSONArray(raw);
+            for (int i = 0; i < array.length() && mSearchHistory.size() < SEARCH_HISTORY_MAX; i++) {
+                final String item = array.optString(i, "").trim();
+                if (!item.isEmpty()) {
+                    mSearchHistory.add(item);
+                }
+            }
+        } catch (JSONException ignored) {
+        }
+    }
+
+    private void persistSearchHistory() {
+        final JSONArray array = new JSONArray();
+        for (String item : mSearchHistory) {
+            array.put(item);
+        }
+        mPrefs.edit().putString(KEY_ALARM_LIST_SEARCH_HISTORY, array.toString()).apply();
+    }
+
+    /**
+     * Records the current search text as the most recent history entry, if it is non-blank.
+     * Duplicates (case-insensitive) are moved to the front rather than stored twice.
+     */
+    private void rememberSearchQuery() {
+        if (mBinding == null) {
+            return;
+        }
+        final CharSequence text = mBinding.alarmSearchEditText.getText();
+        final String query = text == null ? "" : text.toString().trim();
+        if (query.isEmpty()) {
+            return;
+        }
+
+        for (int i = mSearchHistory.size() - 1; i >= 0; i--) {
+            if (mSearchHistory.get(i).equalsIgnoreCase(query)) {
+                mSearchHistory.remove(i);
+            }
+        }
+        mSearchHistory.add(0, query);
+        while (mSearchHistory.size() > SEARCH_HISTORY_MAX) {
+            mSearchHistory.remove(mSearchHistory.size() - 1);
+        }
+        persistSearchHistory();
+        refreshSearchHistoryAdapter();
+    }
+
+    private void refreshSearchHistoryAdapter() {
+        if (mSearchHistoryAdapter == null) {
+            return;
+        }
+        mSearchHistoryAdapter.clear();
+        mSearchHistoryAdapter.addAll(mSearchHistory);
+        mSearchHistoryAdapter.notifyDataSetChanged();
+    }
+
+    private void showSearchHistoryDropdown() {
+        if (mBinding == null || mSearchHistory.isEmpty()) {
+            return;
+        }
+        mBinding.alarmSearchEditText.post(() -> {
+            if (mBinding != null && mBinding.alarmSearchEditText.isAttachedToWindow()) {
+                mBinding.alarmSearchEditText.showDropDown();
+            }
+        });
     }
 
     /**
@@ -807,6 +925,8 @@ public final class AlarmFragment extends DeskClockFragment
     public void onPause() {
         super.onPause();
 
+        rememberSearchQuery();
+
         // When the user places the app in the background by pressing "home",
         // dismiss the toast bar. However, since there is no way to determine if
         // home was pressed, just dismiss any existing toast bar when restarting
@@ -847,6 +967,7 @@ public final class AlarmFragment extends DeskClockFragment
 
         mBinding.alarmRecyclerView.setAdapter(null);
 
+        mSearchHistoryAdapter = null;
         mBinding = null;
 
         mEmptyViewController = null;
