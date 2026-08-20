@@ -149,6 +149,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         bindOnOffSwitch(alarm);
         bindRepeatText(context, alarm, alarmInstance);
         bindUpcomingDate(alarm, alarmInstance);
+        bindRepeatIndicator(alarm);
         bindPreemptiveDismissButton(context, alarm, alarmInstance);
         bindAlphaAnimation(alarm);
 
@@ -308,6 +309,10 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         return withMax;
     }
 
+    private void bindRepeatIndicator(Alarm alarm) {
+        mBinding.repeatIndicator.setVisibility(alarm.isRecurring() ? VISIBLE : GONE);
+    }
+
     private void bindUpcomingDate(Alarm alarm, AlarmInstance alarmInstance) {
         // Keep the large clock size consistent for every row; the date sits on its own line.
         mBinding.digitalClock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
@@ -451,6 +456,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         mBinding.alarmLabel.animate().cancel();
         mBinding.digitalClock.animate().cancel();
         mBinding.daysOfWeek.animate().cancel();
+        mBinding.repeatIndicator.animate().cancel();
 
         if (mBinding.digitalClock.getAlpha() == targetAlpha) {
             return;
@@ -460,12 +466,14 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             mBinding.alarmLabel.setAlpha(targetAlpha);
             mBinding.digitalClock.setAlpha(targetAlpha);
             mBinding.daysOfWeek.setAlpha(targetAlpha);
+            mBinding.repeatIndicator.setAlpha(targetAlpha);
             return;
         }
 
         mBinding.alarmLabel.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
         mBinding.digitalClock.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
         mBinding.daysOfWeek.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
+        mBinding.repeatIndicator.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
     }
 
     // ********************
