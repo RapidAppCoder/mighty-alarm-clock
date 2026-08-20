@@ -14,8 +14,11 @@ import android.net.Uri;
 
 import androidx.annotation.NonNull;
 
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Simple model representing a user-defined alarm tag, backed by the {@link ClockProvider}.
@@ -260,6 +263,51 @@ public final class Tag implements ClockContract.TagsColumns {
         }
 
         return alarmIds;
+    }
+
+    /**
+     * @return a map of alarm id to the space-separated, uppercased names of that alarm's tags.
+     * Alarms with no tags are omitted.
+     */
+    public static Map<Long, String> getTagNamesByAlarmId(ContentResolver contentResolver) {
+        final Map<Long, String> namesByTagId = new HashMap<>();
+        for (Tag tag : getTags(contentResolver)) {
+            if (tag.name != null && !tag.name.isEmpty()) {
+                namesByTagId.put(tag.id, tag.name.toUpperCase(Locale.getDefault()));
+            }
+        }
+
+        final Map<Long, StringBuilder> namesByAlarmId = new HashMap<>();
+        final String[] projection = {
+            ClockContract.AlarmTagsColumns.ALARM_ID,
+            ClockContract.AlarmTagsColumns.TAG_ID
+        };
+        try (Cursor cursor = contentResolver.query(ClockContract.AlarmTagsColumns.CONTENT_URI,
+                projection, null, null, null)) {
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    final String name = namesByTagId.get(cursor.getLong(1));
+                    if (name == null) {
+                        continue;
+                    }
+                    final long alarmId = cursor.getLong(0);
+                    StringBuilder builder = namesByAlarmId.get(alarmId);
+                    if (builder == null) {
+                        builder = new StringBuilder();
+                        namesByAlarmId.put(alarmId, builder);
+                    } else {
+                        builder.append(' ');
+                    }
+                    builder.append(name);
+                }
+            }
+        }
+
+        final Map<Long, String> result = new HashMap<>();
+        for (Map.Entry<Long, StringBuilder> entry : namesByAlarmId.entrySet()) {
+            result.put(entry.getKey(), entry.getValue().toString());
+        }
+        return result;
     }
 
     /**

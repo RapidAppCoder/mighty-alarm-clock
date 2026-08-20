@@ -105,9 +105,11 @@ import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -186,6 +188,8 @@ public final class AlarmFragment extends DeskClockFragment
 
     private long mFilterTagId = FILTER_TAG_ALL;
     private Set<Long> mFilterTagAlarmIds = null; // whitelist of alarm ids for the active tag filter, or null if inactive
+    /** Uppercased, space-separated tag names keyed by alarm id; rebuilt when associations change. */
+    private Map<Long, String> mAlarmTagSearchText;
     /** Suppresses preference writes while restoring UI state from SharedPreferences. */
     private boolean mRestoringFilterUi = false;
     /** Tag ids corresponding to spinner positions 2..n (loaded asynchronously). */
@@ -688,6 +692,7 @@ public final class AlarmFragment extends DeskClockFragment
      * Call this whenever the alarm list or tag associations may have changed.
      */
     private void refreshActiveTagFilter() {
+        mAlarmTagSearchText = null;
         if (mFilterTagId == FILTER_TAG_ALL) {
             mFilterTagAlarmIds = null;
             applyFilters();
@@ -786,8 +791,9 @@ public final class AlarmFragment extends DeskClockFragment
                 final Calendar time = instance != null ? instance.getAlarmTime() : Calendar.getInstance();
                 final String formattedTime =
                     com.best.deskclock.utils.AlarmUtils.getFormattedTime(requireContext(), time).toString().toUpperCase(Locale.getDefault());
+                final String tagNames = tagNamesForAlarm(alarm.id);
 
-                if (!label.contains(query) && !formattedTime.contains(query)) {
+                if (!label.contains(query) && !formattedTime.contains(query) && !tagNames.contains(query)) {
                     continue;
                 }
             }
@@ -814,6 +820,18 @@ public final class AlarmFragment extends DeskClockFragment
         setAdapterItems(filtered, SystemClock.elapsedRealtime());
     }
 
+    private String tagNamesForAlarm(long alarmId) {
+        if (mAlarmTagSearchText == null) {
+            final Context context = getContext();
+            if (context == null) {
+                return "";
+            }
+            mAlarmTagSearchText = Tag.getTagNamesByAlarmId(context.getContentResolver());
+        }
+        final String names = mAlarmTagSearchText.get(alarmId);
+        return names == null ? "" : names;
+    }
+
     @Override
     public void onStart() {
         super.onStart();
@@ -829,6 +847,12 @@ public final class AlarmFragment extends DeskClockFragment
     @Override
     public void onResume() {
         super.onResume();
+
+        // Tag names may have changed while this fragment was paused (editor, tag manager).
+        mAlarmTagSearchText = null;
+        if (mBinding != null && mSearchQuery != null && !mSearchQuery.trim().isEmpty()) {
+            applyFilters();
+        }
 
         boolean isSystem24Hour = DataModel.getDataModel().is24HourFormat();
 
