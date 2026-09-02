@@ -83,6 +83,7 @@ import com.best.deskclock.events.Events;
 import com.best.deskclock.mighty.LastCreatedAlarmDefaults;
 import com.best.deskclock.mighty.exchange.ExchangeManager;
 import com.best.deskclock.mighty.tags.TagColorUtils;
+import com.best.deskclock.mighty.tags.TagManageUi;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.provider.Tag;
@@ -1091,14 +1092,23 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 }
                 refreshTagSummary(summary);
             })
-            .setNeutralButton(R.string.mighty_tags_add, (dialog, which) -> {
+            .setNeutralButton(R.string.mighty_tags_manage, (dialog, which) -> {
                 final Set<Long> pending = new HashSet<>();
                 for (int i = 0; i < allTags.size(); i++) {
                     if (checked[i]) {
                         pending.add(allTags.get(i).id);
                     }
                 }
-                showCreateTagFromAssignDialog(summary, pending);
+                TagManageUi.show(requireContext(), () -> {
+                    if (!isAdded() || mAlarm == null) {
+                        return;
+                    }
+                    if (Tag.getTags(requireContext().getContentResolver()).isEmpty()) {
+                        refreshTagSummary(summary);
+                        return;
+                    }
+                    showAssignTagsDialog(summary, pending);
+                });
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();

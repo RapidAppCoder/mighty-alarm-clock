@@ -814,6 +814,7 @@
     <string name="mighty_tags_change_color">Farbe ändern</string>
     <string name="mighty_tags_color_updated">Tag-Farbe aktualisiert</string>
     <string name="mighty_tags_add">Hinzufügen</string>
+    <string name="mighty_tags_manage">Verwalten</string>
     <string name="mighty_tags_delete">Löschen</string>
     <string name="mighty_display_timezone_globe_title">Zeitzonen-Globus anzeigen</string>
 
