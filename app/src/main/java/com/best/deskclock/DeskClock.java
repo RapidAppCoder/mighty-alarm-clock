@@ -71,6 +71,7 @@ import com.best.deskclock.data.OnSilentSettingsListener;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.databinding.DeskClockBinding;
 import com.best.deskclock.events.Events;
+import com.best.deskclock.mighty.exchange.ExchangeInboxUi;
 import com.best.deskclock.mighty.exchange.ExchangeManager;
 import com.best.deskclock.settings.PermissionsManagementActivity;
 import com.best.deskclock.settings.SettingsActivity;
@@ -173,7 +174,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
     private boolean mShouldRecreate = false;
 
     /**
-     * Whether the exchange-inbox snackbar was already shown for this activity instance.
+     * {@code true} when this activity instance already offered the exchange inbox after a scan.
      */
     private boolean mExchangeInboxHintShown = false;
 
@@ -275,6 +276,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
         super.onStart();
 
         DataModel.getDataModel().addSilentSettingsListener(mSilentSettingChangeWatcher);
+        scanExchangeFolders(true);
     }
 
     @Override
@@ -310,29 +312,21 @@ public class DeskClock extends BaseActivity implements FabContainer {
         if (SettingsDAO.isForegroundServiceEnabled(mPrefs)) {
             ContextCompat.startForegroundService(this, new Intent(this, KeepAliveService.class));
         }
-
-        maybeShowExchangeInboxHint();
     }
 
-    private void maybeShowExchangeInboxHint() {
-        if (mExchangeInboxHintShown || mBinding == null) {
-            return;
-        }
-        final int count = ExchangeManager.getInbox(this).size();
-        if (count <= 0) {
-            return;
-        }
-        mExchangeInboxHintShown = true;
-        final Snackbar snackbar = Snackbar.make(
-            mBinding.contentView,
-            getString(R.string.mighty_exchange_inbox_pending_hint, count),
-            8000);
-        snackbar.setAction(R.string.mighty_exchange_inbox_show_action, v -> {
-            final Intent intent = new Intent(this, SettingsActivity.class);
-            intent.putExtra(SettingsActivity.EXTRA_OPEN_EXCHANGE_INBOX, true);
-            startActivity(intent);
+    private void scanExchangeFolders(boolean promptIfInboxPending) {
+        ExchangeManager.scanAllAsync(this, (inboxCount, newlyQueued) -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (inboxCount <= 0) {
+                return;
+            }
+            if (newlyQueued > 0 || (promptIfInboxPending && !mExchangeInboxHintShown)) {
+                mExchangeInboxHintShown = true;
+                ExchangeInboxUi.show(this, null);
+            }
         });
-        SnackbarManager.show(snackbar);
     }
 
     @Override
@@ -345,6 +339,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
     @Override
     protected void onStop() {
         DataModel.getDataModel().removeSilentSettingsListener(mSilentSettingChangeWatcher);
+        mExchangeInboxHintShown = false;
 
         super.onStop();
     }
@@ -1201,6 +1196,8 @@ public class DeskClock extends BaseActivity implements FabContainer {
                 mPreviousTab = UiDataModel.getUiDataModel().getSelectedTab();
             }
 
+            final UiDataModel.Tab previousTab = mPreviousTab;
+
             // Update the view pager and tab layout to agree with the model.
             updateCurrentTab();
 
@@ -1208,6 +1205,10 @@ public class DeskClock extends BaseActivity implements FabContainer {
 
             updateTabRunnable(mPreviousTab, newSelectedTab);
             mPreviousTab = newSelectedTab;
+
+            if (newSelectedTab == UiDataModel.Tab.ALARMS && previousTab != UiDataModel.Tab.ALARMS) {
+                scanExchangeFolders(false);
+            }
 
             // Avoid sending events for the initial tab selection on launch and re-selecting a tab
             // after a configuration change.

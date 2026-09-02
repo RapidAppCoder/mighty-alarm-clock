@@ -13,13 +13,18 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.preference.ListPreference;
@@ -31,6 +36,8 @@ import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.mighty.backup.BackupWorker;
 import com.best.deskclock.mighty.backup.JsonBackupManager;
+import com.best.deskclock.mighty.exchange.ExchangeFolderUi;
+import com.best.deskclock.mighty.exchange.ExchangeInboxUi;
 import com.best.deskclock.mighty.exchange.ExchangeManager;
 import com.best.deskclock.mighty.exchange.ExchangeScanWorker;
 import com.best.deskclock.mighty.exchange.SyncthingNudge;
@@ -44,12 +51,9 @@ import com.best.deskclock.provider.EventLogStore;
 import com.best.deskclock.uicomponents.toast.CustomToast;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Settings screen exposing the "Mighty" fork features that don't fit naturally into the existing
@@ -286,14 +290,19 @@ public class MightyFeaturesFragment extends ScreenFragment
                         }
                         refreshSummaries();
                         if (inboxCount > 0) {
-                            CustomToast.show(requireContext(),
-                                getString(R.string.mighty_exchange_inbox_after_scan, inboxCount));
+                            ExchangeInboxUi.show(requireContext(), this::refreshSummaries);
                         }
                     });
                 });
             }
 
-            case KEY_MIGHTY_EXCHANGE_INBOX -> showExchangeInboxDialog();
+            case KEY_MIGHTY_EXCHANGE_INBOX -> {
+                if (ExchangeManager.getInbox(context).isEmpty()) {
+                    CustomToast.show(context, R.string.mighty_exchange_inbox_empty);
+                } else {
+                    showExchangeInboxDialog();
+                }
+            }
 
             case KEY_MIGHTY_MANAGE_TAGS -> TagManageUi.show(requireContext(), null);
         }
@@ -528,37 +537,46 @@ public class MightyFeaturesFragment extends ScreenFragment
         final Context context = requireContext();
         final List<ExchangeManager.ExchangeFolder> folders = ExchangeManager.getFolders(context);
         final boolean nudgeEnabled = SettingsDAO.isExchangeSyncthingNudgeEnabled(mPrefs);
-        final String nudgeLabel = getString(R.string.mighty_exchange_nudge_syncthing_toggle,
-            getString(nudgeEnabled
-                ? R.string.mighty_exchange_nudge_syncthing_on
-                : R.string.mighty_exchange_nudge_syncthing_off));
-        final String openSyncthingLabel = getString(R.string.mighty_exchange_open_syncthing);
+        final CharSequence nudgeLabel = ExchangeFolderUi.styleAsSetting(context,
+            getString(R.string.mighty_exchange_nudge_syncthing_toggle,
+                getString(nudgeEnabled
+                    ? R.string.mighty_exchange_nudge_syncthing_on
+                    : R.string.mighty_exchange_nudge_syncthing_off)));
+        final CharSequence openSyncthingLabel = ExchangeFolderUi.styleAsSetting(context,
+            getString(R.string.mighty_exchange_open_syncthing));
 
         if (folders.isEmpty()) {
-            new MaterialAlertDialogBuilder(context)
+            final List<CharSequence> syncthingItems = new ArrayList<>(2);
+            syncthingItems.add(nudgeLabel);
+            syncthingItems.add(openSyncthingLabel);
+            final ArrayAdapter<CharSequence> adapter =
+                ExchangeFolderUi.createListAdapter(context, syncthingItems);
+            final AlertDialog dialog = new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.mighty_exchange_folders_title)
                 .setMessage(R.string.mighty_exchange_folders_empty)
-                .setItems(new CharSequence[]{nudgeLabel, openSyncthingLabel},
-                    (dialog, which) -> handleExchangeFoldersSyncthingAction(which))
+                .setAdapter(adapter, (d, which) -> handleExchangeFoldersSyncthingAction(which))
                 .setPositiveButton(R.string.mighty_exchange_add_folder_title,
-                    (dialog, which) -> mExchangeFolderPicker.launch(createOpenTreeIntent()))
+                    (d, which) -> mExchangeFolderPicker.launch(createOpenTreeIntent()))
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+            dialog.show();
+            ExchangeFolderUi.applyListDividers(dialog);
             return;
         }
 
-        final CharSequence[] items = new CharSequence[folders.size() + 2];
-        items[0] = nudgeLabel;
-        items[1] = openSyncthingLabel;
+        final List<CharSequence> items = new ArrayList<>(folders.size() + 2);
+        items.add(nudgeLabel);
+        items.add(openSyncthingLabel);
         for (int i = 0; i < folders.size(); i++) {
             final ExchangeManager.ExchangeFolder folder = folders.get(i);
-            items[i + 2] = getString(R.string.mighty_exchange_folder_list_item,
-                folder.name, importPolicyLabel(folder.importPolicy));
+            items.add(ExchangeFolderUi.joinLines(folder.name,
+                ExchangeFolderUi.formatImportPolicy(context, folder.importPolicy)));
         }
 
-        new MaterialAlertDialogBuilder(context)
+        final ArrayAdapter<CharSequence> adapter = ExchangeFolderUi.createListAdapter(context, items);
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.mighty_exchange_folders_title)
-            .setItems(items, (dialog, which) -> {
+            .setAdapter(adapter, (d, which) -> {
                 if (which < 2) {
                     handleExchangeFoldersSyncthingAction(which);
                 } else {
@@ -568,7 +586,21 @@ public class MightyFeaturesFragment extends ScreenFragment
             .setPositiveButton(R.string.mighty_exchange_add_folder_title,
                 (d, w) -> mExchangeFolderPicker.launch(createOpenTreeIntent()))
             .setNegativeButton(android.R.string.cancel, null)
-            .show();
+            .create();
+        dialog.show();
+        ExchangeFolderUi.applyListDividers(dialog);
+
+        ExchangeFolderUi.loadLatestOthersAsync(context, folders, (index, presence) -> {
+            if (!isAdded() || !dialog.isShowing()) {
+                return;
+            }
+            final ExchangeManager.ExchangeFolder folder = folders.get(index);
+            items.set(index + 2, ExchangeFolderUi.joinLines(
+                folder.name,
+                ExchangeFolderUi.formatImportPolicy(requireContext(), folder.importPolicy),
+                ExchangeFolderUi.formatLastParticipantAge(requireContext(), presence)));
+            adapter.notifyDataSetChanged();
+        });
     }
 
     private void handleExchangeFoldersSyncthingAction(int which) {
@@ -647,66 +679,8 @@ public class MightyFeaturesFragment extends ScreenFragment
             .show();
     }
 
-    private String importPolicyLabel(ExchangeManager.ImportPolicy policy) {
-        if (policy == ExchangeManager.ImportPolicy.AUTO) {
-            return getString(R.string.mighty_exchange_import_policy_auto);
-        }
-        return getString(R.string.mighty_exchange_import_policy_ask);
-    }
-
     private void showExchangeInboxDialog() {
-        final Context context = requireContext();
-        final List<ExchangeManager.PendingImport> inbox = ExchangeManager.getInbox(context);
-        if (inbox.isEmpty()) {
-            CustomToast.show(context, R.string.mighty_exchange_inbox_empty);
-            return;
-        }
-
-        final ExchangeManager.PendingImport first = inbox.get(0);
-        final String sender = first.fromDeviceName != null
-            ? first.fromDeviceName
-            : getString(R.string.mighty_exchange_unknown_sender);
-        final String alarmSummary = formatInboxAlarmSummary(first.alarmJson);
-        final String message;
-        if (first.toDeviceName != null && !first.toDeviceName.isEmpty()) {
-            message = getString(R.string.mighty_exchange_inbox_item_message_to,
-                first.folderName, sender, first.toDeviceName, alarmSummary);
-        } else {
-            message = getString(R.string.mighty_exchange_inbox_item_message,
-                first.folderName, sender, alarmSummary);
-        }
-
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.mighty_exchange_inbox_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.mighty_accept, (dialog, which) -> {
-                final Context appContext = context.getApplicationContext();
-                AppExecutors.getDiskIO().execute(() -> {
-                    ExchangeManager.acceptImport(appContext, first);
-                    AppExecutors.getMainThread().post(this::refreshSummaries);
-                });
-            })
-            .setNegativeButton(R.string.mighty_reject, (dialog, which) -> {
-                ExchangeManager.rejectImport(context, first);
-                refreshSummaries();
-            })
-            .show();
-    }
-
-    private static String formatInboxAlarmSummary(String alarmJson) {
-        try {
-            final JSONObject alarm = new JSONObject(alarmJson);
-            final int hour = alarm.optInt("hour", 0);
-            final int minutes = alarm.optInt("minutes", 0);
-            final String label = alarm.optString("label", "");
-            final String time = String.format(Locale.getDefault(), "%02d:%02d", hour, minutes);
-            if (label.isEmpty()) {
-                return time;
-            }
-            return time + " — " + label;
-        } catch (JSONException e) {
-            return alarmJson;
-        }
+        ExchangeInboxUi.show(requireContext(), this::refreshSummaries);
     }
 
     private void nullifyAllPrefs() {

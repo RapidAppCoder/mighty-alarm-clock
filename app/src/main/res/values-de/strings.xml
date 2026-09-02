@@ -780,7 +780,23 @@
     <string name="mighty_exchange_inbox_pending_hint">%1$d neue Wecker im Austausch-Posteingang</string>
     <string name="mighty_exchange_inbox_show_action">Anzeigen</string>
     <string name="mighty_exchange_inbox_after_scan">%1$d Wecker warten im Austausch-Posteingang</string>
-    <string name="mighty_exchange_folder_list_item">%1$s\n%2$s</string>
+    <plurals name="mighty_exchange_last_participant_minutes_ago">
+        <item quantity="one">%1$s vor 1 Minute</item>
+        <item quantity="other">%1$s vor <xliff:g example="12" id="minutes">%2$d</xliff:g> Minuten</item>
+    </plurals>
+    <plurals name="mighty_exchange_last_participant_hours_ago">
+        <item quantity="one">%1$s vor 1 Stunde</item>
+        <item quantity="other">%1$s vor <xliff:g example="3" id="hours">%2$d</xliff:g> Stunden</item>
+    </plurals>
+    <plurals name="mighty_exchange_last_participant_days_ago">
+        <item quantity="one">%1$s vor 1 Tag</item>
+        <item quantity="other">%1$s vor <xliff:g example="3" id="days">%2$d</xliff:g> Tagen</item>
+    </plurals>
+    <string name="mighty_exchange_no_other_participants">Keine anderen Teilnehmer</string>
+    <plurals name="mighty_exchange_more_participants">
+        <item quantity="one">(+%d Gerät)</item>
+        <item quantity="other">(+%d Geräte)</item>
+    </plurals>
     <string name="mighty_exchange_import_policy_ask">Vor dem Import nachfragen</string>
     <string name="mighty_exchange_import_policy_auto">Automatisch importieren</string>
     <string name="mighty_exchange_folder_actions_title">Austauschordner</string>
@@ -788,6 +804,7 @@
     <string name="mighty_exchange_folder_deleted">Austauschordner entfernt</string>
     <string name="mighty_exchange_scan_now_title">Jetzt scannen</string>
     <string name="mighty_exchange_inbox_title">Posteingang</string>
+    <string name="mighty_exchange_inbox_title_count">Posteingang (%1$d)</string>
     <string name="mighty_exchange_inbox_summary">%1$d ausstehend</string>
     <string name="mighty_exchange_inbox_empty">Posteingang ist leer</string>
     <string name="mighty_exchange_inbox_item_message">Ordner „%1$s“\nVon: %2$s\n\n%3$s</string>
@@ -795,6 +812,7 @@
     <string name="mighty_exchange_unknown_sender">Unbekanntes Gerät</string>
     <string name="mighty_accept">Annehmen</string>
     <string name="mighty_reject">Ablehnen</string>
+    <string name="mighty_later">Später</string>
 
     <string name="mighty_category_clock">Uhr</string>
     <string name="mighty_category_tags">Tags</string>

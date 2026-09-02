@@ -24,6 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.documentfile.provider.DocumentFile;
 
 import com.best.deskclock.alarms.AlarmStateManager;
+import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.mighty.tags.TagColorUtils;
 import com.best.deskclock.provider.Alarm;
@@ -373,6 +374,67 @@ public final class ExchangeManager {
         return result;
     }
 
+    /**
+     * Presence of other devices in an exchange folder: newest writer and how many others exist.
+     */
+    public static final class OtherPresence {
+        @Nullable
+        public final Device latest;
+        /** Number of other devices, including {@link #latest}. */
+        public final int otherCount;
+
+        public OtherPresence(@Nullable Device latest, int otherCount) {
+            this.latest = latest;
+            this.otherCount = otherCount;
+        }
+
+        public int extraCount() {
+            return Math.max(0, otherCount - 1);
+        }
+    }
+
+    /**
+     * Returns the newest other device in {@code folder} and the number of other devices.
+     * Own identity is excluded; stale devices are still counted.
+     */
+    @NonNull
+    public static OtherPresence getOtherPresence(Context context, ExchangeFolder folder) {
+        Device latestDevice = null;
+        long latest = 0L;
+        int otherCount = 0;
+        try {
+            final DocumentFile root = DocumentFile.fromTreeUri(context, Uri.parse(folder.treeUri));
+            if (root == null) {
+                return new OtherPresence(null, 0);
+            }
+
+            final Device local = localDevice(context);
+            for (DocumentFile file : root.listFiles()) {
+                final String name = file.getName();
+                if (name == null || !name.startsWith(DEVICE_FILE_PREFIX) || !name.endsWith(JSON_SUFFIX)) {
+                    continue;
+                }
+                final JSONObject json = readJson(context, file);
+                final Device device = Device.fromJson(json);
+                if (device == null || isSameDevice(device, local)) {
+                    continue;
+                }
+                otherCount++;
+                long seenAt = device.lastSeenAt;
+                if (seenAt <= 0L) {
+                    seenAt = file.lastModified();
+                }
+                if (seenAt > latest) {
+                    latest = seenAt;
+                    latestDevice = new Device(device.deviceId, device.deviceName, seenAt);
+                }
+            }
+        } catch (Exception e) {
+            LogUtils.e("ExchangeManager: failed to read other presence in " + folder.name, e);
+        }
+        return new OtherPresence(latestDevice, otherCount);
+    }
+
     // ---------------------------------------------------------------------
     // Moving an alarm out to a folder
     // ---------------------------------------------------------------------
@@ -445,6 +507,39 @@ public final class ExchangeManager {
     // ---------------------------------------------------------------------
     // Scanning folders for incoming transfers
     // ---------------------------------------------------------------------
+
+    public interface ScanCallback {
+        void onScanFinished(int inboxCount, int newlyQueued);
+    }
+
+    /**
+     * Runs {@link #scanAll} on the disk I/O thread so SAF listing cannot stall the UI.
+     */
+    public static void scanAllAsync(Context context) {
+        scanAllAsync(context, null);
+    }
+
+    /**
+     * Runs {@link #scanAll} on the disk I/O thread. {@code callback} is invoked on the main
+     * thread with the inbox size after the scan and how many entries were added this pass.
+     */
+    public static void scanAllAsync(Context context, @Nullable ScanCallback callback) {
+        if (context == null) {
+            return;
+        }
+        final Context appContext = context.getApplicationContext();
+        AppExecutors.getDiskIO().execute(() -> {
+            final int before = getInbox(appContext).size();
+            if (!getFolders(appContext).isEmpty()) {
+                scanAll(appContext);
+            }
+            final int after = getInbox(appContext).size();
+            final int newlyQueued = Math.max(0, after - before);
+            if (callback != null) {
+                AppExecutors.getMainThread().post(() -> callback.onScanFinished(after, newlyQueued));
+            }
+        });
+    }
 
     /**
      * Refreshes presence, then scans every configured folder for new {@code AlarmTransfer-*.json}

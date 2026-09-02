@@ -50,6 +50,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.graphics.Insets;
@@ -81,6 +82,7 @@ import com.best.deskclock.dialogfragment.VibrationPatternDialogFragment;
 import com.best.deskclock.dialogfragment.VolumeCrescendoDurationDialogFragment;
 import com.best.deskclock.events.Events;
 import com.best.deskclock.mighty.LastCreatedAlarmDefaults;
+import com.best.deskclock.mighty.exchange.ExchangeFolderUi;
 import com.best.deskclock.mighty.exchange.ExchangeManager;
 import com.best.deskclock.mighty.tags.TagColorUtils;
 import com.best.deskclock.mighty.tags.TagManageUi;
@@ -1273,16 +1275,29 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             return;
         }
 
-        final CharSequence[] names = new CharSequence[folders.size()];
+        final List<CharSequence> items = new ArrayList<>(folders.size());
         for (int i = 0; i < folders.size(); i++) {
-            names[i] = folders.get(i).name;
+            items.add(folders.get(i).name);
         }
 
-        new MaterialAlertDialogBuilder(context)
+        final ArrayAdapter<CharSequence> adapter = ExchangeFolderUi.createListAdapter(context, items);
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.mighty_move_to_exchange_title)
-            .setItems(names, (dialog, which) -> showMoveToExchangeRecipientDialog(folders.get(which)))
+            .setAdapter(adapter, (d, which) -> showMoveToExchangeRecipientDialog(folders.get(which)))
             .setNegativeButton(android.R.string.cancel, null)
-            .show();
+            .create();
+        dialog.show();
+        ExchangeFolderUi.applyListDividers(dialog);
+
+        ExchangeFolderUi.loadLatestOthersAsync(context, folders, (index, presence) -> {
+            if (!isAdded() || !dialog.isShowing()) {
+                return;
+            }
+            items.set(index, ExchangeFolderUi.joinLines(
+                folders.get(index).name,
+                ExchangeFolderUi.formatLastParticipantAge(requireContext(), presence)));
+            adapter.notifyDataSetChanged();
+        });
     }
 
     private void showMoveToExchangeRecipientDialog(ExchangeManager.ExchangeFolder folder) {

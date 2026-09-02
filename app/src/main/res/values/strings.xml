@@ -1594,8 +1594,29 @@
     <string name="mighty_exchange_inbox_pending_hint">%1$d new alarm(s) in the exchange inbox</string>
     <string name="mighty_exchange_inbox_show_action">Show</string>
     <string name="mighty_exchange_inbox_after_scan">%1$d alarm(s) waiting in the exchange inbox</string>
-    <!-- List row: %1$s = folder name, %2$s = import policy label -->
-    <string name="mighty_exchange_folder_list_item">%1$s\n%2$s</string>
+    <plurals name="mighty_exchange_last_participant_minutes_ago">
+        <!-- %1$s = other device name -->
+        <item quantity="one">%1$s 1 minute ago</item>
+        <!-- %1$s = other device name, %2$d = minutes -->
+        <item quantity="other">%1$s <xliff:g example="12" id="minutes">%2$d</xliff:g> minutes ago</item>
+    </plurals>
+    <plurals name="mighty_exchange_last_participant_hours_ago">
+        <!-- %1$s = other device name -->
+        <item quantity="one">%1$s 1 hour ago</item>
+        <!-- %1$s = other device name, %2$d = hours -->
+        <item quantity="other">%1$s <xliff:g example="3" id="hours">%2$d</xliff:g> hours ago</item>
+    </plurals>
+    <plurals name="mighty_exchange_last_participant_days_ago">
+        <!-- %1$s = other device name -->
+        <item quantity="one">%1$s 1 day ago</item>
+        <!-- %1$s = other device name, %2$d = days -->
+        <item quantity="other">%1$s <xliff:g example="3" id="days">%2$d</xliff:g> days ago</item>
+    </plurals>
+    <string name="mighty_exchange_no_other_participants">No other participants</string>
+    <plurals name="mighty_exchange_more_participants">
+        <item quantity="one">(+%d device)</item>
+        <item quantity="other">(+%d devices)</item>
+    </plurals>
     <string name="mighty_exchange_import_policy_ask">Ask before importing</string>
     <string name="mighty_exchange_import_policy_auto">Import automatically</string>
     <string name="mighty_exchange_folder_actions_title">Exchange folder</string>
@@ -1603,6 +1624,8 @@
     <string name="mighty_exchange_folder_deleted">Exchange folder removed</string>
     <string name="mighty_exchange_scan_now_title">Scan now</string>
     <string name="mighty_exchange_inbox_title">Inbox</string>
+    <!-- %1$d = number of pending exchange imports -->
+    <string name="mighty_exchange_inbox_title_count">Inbox (%1$d)</string>
     <!-- Summary showing the number of pending exchange imports. %1$d = count -->
     <string name="mighty_exchange_inbox_summary">%1$d pending</string>
     <string name="mighty_exchange_inbox_empty">Inbox is empty</string>
@@ -1613,6 +1636,7 @@
     <string name="mighty_exchange_unknown_sender">Unknown device</string>
     <string name="mighty_accept">Accept</string>
     <string name="mighty_reject">Reject</string>
+    <string name="mighty_later">Later</string>
 
     <string name="mighty_category_clock">Clock</string>
     <string name="mighty_category_tags">Tags</string>

@@ -800,6 +800,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             return false;
         }
         final Alarm alarm = getAlarm(contentResolver, alarmId);
+        Tag.clearTagsForAlarm(contentResolver, alarmId);
         int deletedRows = contentResolver.delete(getContentUri(alarmId), "", null);
         if (deletedRows == 1 && alarm != null) {
             EventLogStore.logEvent(contentResolver, EventLogStore.EVENT_ALARM_DELETED,
