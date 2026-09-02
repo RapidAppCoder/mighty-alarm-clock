@@ -28,7 +28,6 @@ import com.best.deskclock.R;
 import com.best.deskclock.data.Timer;
 import com.best.deskclock.databinding.TimerItemBinding;
 import com.best.deskclock.utils.FormattedTextUtils;
-import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.google.android.material.color.MaterialColors;
 
@@ -186,29 +185,7 @@ public class TimerItem extends ConstraintLayout {
 
             // Update circle only if visible
             if (!isBlinking || !blinkOff) {
-                long totalLength = timer.getTotalLength();
-
-                if (totalLength > 0) {
-                    int progress = (int) ((timer.getRemainingTime() * 1000) / totalLength);
-
-                    progress = Math.max(0, Math.min(1000, progress));
-
-                    if (mBinding.circularProgressIndicator.getProgress() != progress) {
-                        if (SdkUtils.isAtLeastAndroid7()) {
-                            mBinding.circularProgressIndicator.setProgress(progress, animateProgress);
-                        } else {
-                            mBinding.circularProgressIndicator.setProgressCompat(progress, animateProgress);
-                        }
-                    }
-                } else {
-                    if (mBinding.circularProgressIndicator.getProgress() != 0) {
-                        if (SdkUtils.isAtLeastAndroid7()) {
-                            mBinding.circularProgressIndicator.setProgress(0, animateProgress);
-                        } else {
-                            mBinding.circularProgressIndicator.setProgressCompat(0, animateProgress);
-                        }
-                    }
-                }
+                TimerProgress.apply(mBinding.circularProgressIndicator, timer, animateProgress);
             }
         }
 

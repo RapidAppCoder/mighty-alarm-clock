@@ -24,7 +24,6 @@ import com.best.deskclock.R;
 import com.best.deskclock.data.Timer;
 import com.best.deskclock.databinding.TimerItemCompactBinding;
 import com.best.deskclock.utils.FormattedTextUtils;
-import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.google.android.material.color.MaterialColors;
 
@@ -181,29 +180,7 @@ public class TimerItemCompact extends ConstraintLayout {
 
         // Update circle only if visible
         if (!isBlinking || !blinkOff) {
-            long totalLength = timer.getTotalLength();
-
-            if (totalLength > 0) {
-                int progress = (int) ((timer.getRemainingTime() * 1000) / totalLength);
-
-                progress = Math.max(0, Math.min(1000, progress));
-
-                if (mBinding.linearProgressIndicator.getProgress() != progress) {
-                    if (SdkUtils.isAtLeastAndroid7()) {
-                        mBinding.linearProgressIndicator.setProgress(progress, animateProgress);
-                    } else {
-                        mBinding.linearProgressIndicator.setProgressCompat(progress, animateProgress);
-                    }
-                }
-            } else {
-                if (mBinding.linearProgressIndicator.getProgress() != 0) {
-                    if (SdkUtils.isAtLeastAndroid7()) {
-                        mBinding.linearProgressIndicator.setProgress(0, animateProgress);
-                    } else {
-                        mBinding.linearProgressIndicator.setProgressCompat(0, animateProgress);
-                    }
-                }
-            }
+            TimerProgress.apply(mBinding.linearProgressIndicator, timer, animateProgress);
         }
 
         final float textTargetAlpha = (!timer.isPaused() || !blinkOff || mBinding.timerTimeText.isPressed()) ? 1f : 0f;

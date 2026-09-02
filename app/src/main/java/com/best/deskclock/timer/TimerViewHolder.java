@@ -212,10 +212,10 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
      * This runnable checks the associated {@link Timer} and refreshes its visual representation
      * using {@code updateTimeDisplay(timer)}. It dynamically adjusts its update interval:
      * <ul>
-     *   <li>500 ms if the timer is paused (to enable blinking effect)</li>
-     *   <li>1000 ms otherwise</li>
+     *   <li>500 ms if the timer is paused, expired or missed (to enable blinking)</li>
+     *   <li>each animation frame while running, so the progress ring advances continuously</li>
      * </ul>
-     * The task reschedules itself using {@code postDelayed()} until explicitly stopped.
+     * The task reschedules itself until explicitly stopped.
      */
     private final Runnable mUpdateRunnable = new Runnable() {
         @Override
@@ -225,27 +225,23 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
                 return;
             }
 
-            // Use a 500 ms delay for paused, expired, or missed timers to ensure
-            // more frequent updates needed for smooth blinking (based on a 500 ms interval).
-            // For running timers, a 1000 ms delay is sufficient to save resources.
-            long delay;
-
-            if (timer.isPaused() || timer.isExpired() || timer.isMissed()) {
-                delay = 500;
-            } else {
-                long remainingTime = timer.getRemainingTime();
-                delay = remainingTime % 1000;
-                if (delay == 0) {
-                    delay = 1000;
-                }
+            final View host = mTimerItemCompact != null ? mTimerItemCompact : mTimerItem;
+            if (host == null) {
+                return;
             }
 
+            // Instant progress updates while running; blinking states only need a 500 ms cadence.
+            final boolean blinkState = timer.isPaused() || timer.isExpired() || timer.isMissed();
             if (mTimerItemCompact != null) {
-                mTimerItemCompact.updateTimeDisplay(timer, true);
-                mTimerItemCompact.postDelayed(this, delay);
-            } else if (mTimerItem != null) {
-                mTimerItem.updateTimeDisplay(timer, true);
-                mTimerItem.postDelayed(this, delay);
+                mTimerItemCompact.updateTimeDisplay(timer, false);
+            } else {
+                mTimerItem.updateTimeDisplay(timer, false);
+            }
+
+            if (blinkState) {
+                host.postDelayed(this, 500);
+            } else {
+                host.postOnAnimation(this);
             }
         }
     };
