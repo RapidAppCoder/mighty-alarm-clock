@@ -30,6 +30,10 @@ public final class EventLogStore implements ClockContract.EventLogColumns {
     public static final String EVENT_ALARM_SNOOZED = "ALARM_SNOOZED";
     public static final String EVENT_ALARM_MISSED = "ALARM_MISSED";
     public static final String EVENT_STOPWATCH_STOPPED = "STOPWATCH_STOPPED";
+    public static final String EVENT_WIFI_RULE_APPLIED = "WIFI_RULE_APPLIED";
+    public static final String EVENT_ALARM_MOVED_TO_EXCHANGE = "ALARM_MOVED_TO_EXCHANGE";
+    public static final String EVENT_ALARM_ACCEPTED_FROM_EXCHANGE = "ALARM_ACCEPTED_FROM_EXCHANGE";
+    public static final String EVENT_ALARM_IMPORTED_FROM_EXCHANGE = "ALARM_IMPORTED_FROM_EXCHANGE";
 
     private static final String[] QUERY_COLUMNS = {
         _ID,

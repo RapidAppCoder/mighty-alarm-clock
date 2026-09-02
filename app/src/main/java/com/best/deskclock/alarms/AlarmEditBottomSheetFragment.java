@@ -32,6 +32,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.AdapterView;
@@ -66,7 +67,6 @@ import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.data.WidgetDAO;
 import com.best.deskclock.databinding.AlarmEditBottomSheetBinding;
-import com.best.deskclock.databinding.DeskClockBinding;
 import com.best.deskclock.dialogfragment.AlarmDelayPickerDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmMissedRepeatLimitDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmSnoozeDurationDialogFragment;
@@ -197,10 +197,19 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     public void onStart() {
         super.onStart();
 
-        DeskClock activity = (DeskClock) requireActivity();
-        DeskClockBinding activityBinding = activity.getDeskClockBinding();
+        mAlarmUpdateHandler = new AlarmUpdateHandler(requireContext(), null, snackbarAnchor());
+    }
 
-        mAlarmUpdateHandler = new AlarmUpdateHandler(requireContext(), null, activityBinding.contentView);
+    @NonNull
+    private ViewGroup snackbarAnchor() {
+        if (requireActivity() instanceof DeskClock deskClock) {
+            return deskClock.getDeskClockBinding().contentView;
+        }
+        final View content = requireActivity().findViewById(android.R.id.content);
+        if (content instanceof ViewGroup group) {
+            return group;
+        }
+        throw new IllegalStateException("Missing snackbar anchor");
     }
 
     @Override

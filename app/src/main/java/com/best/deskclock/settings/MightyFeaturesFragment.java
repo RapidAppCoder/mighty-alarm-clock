@@ -42,6 +42,8 @@ import com.best.deskclock.mighty.exchange.ExchangeScanWorker;
 import com.best.deskclock.mighty.exchange.SyncthingNudge;
 import com.best.deskclock.mighty.mute.GlobalMuteController;
 import com.best.deskclock.mighty.stats.DeviceStats;
+import com.best.deskclock.mighty.stats.DeviceStatsUi;
+import com.best.deskclock.mighty.stats.EventLogUi;
 import com.best.deskclock.mighty.tags.TagColorUtils;
 import com.best.deskclock.mighty.wifi.WifiAlarmRuleManager;
 import com.best.deskclock.provider.EventLogStore;
@@ -367,84 +369,11 @@ public class MightyFeaturesFragment extends ScreenFragment
     }
 
     private void showDeviceStatsDialog() {
-        final Context context = requireContext();
-        final String message = getString(R.string.mighty_device_stats_dialog_message,
-            DeviceStats.getTotalRingCount(context), DeviceStats.getTotalSnoozeCount(context));
-
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.mighty_device_stats_title)
-            .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(R.string.mighty_reset_stats, (dialog, which) -> {
-                DeviceStats.reset(context);
-                refreshSummaries();
-            })
-            .show();
+        DeviceStatsUi.show(this, this::refreshSummaries);
     }
 
     private void showEventLogDialog() {
-        final Context context = requireContext();
-        final Context appContext = context.getApplicationContext();
-
-        AppExecutors.getDiskIO().execute(() -> {
-            final List<EventLogStore.EventLogEntry> events =
-                EventLogStore.getEvents(appContext.getContentResolver());
-
-            AppExecutors.getMainThread().post(() -> {
-                if (!isAdded()) {
-                    return;
-                }
-
-                if (events.isEmpty()) {
-                    new MaterialAlertDialogBuilder(context)
-                        .setTitle(R.string.mighty_view_event_log)
-                        .setMessage(R.string.mighty_event_log_empty)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show();
-                    return;
-                }
-
-                final java.text.DateFormat dateFormat =
-                    android.text.format.DateFormat.getMediumDateFormat(context);
-                final java.text.DateFormat timeFormat =
-                    android.text.format.DateFormat.getTimeFormat(context);
-                final CharSequence[] items = new CharSequence[events.size()];
-
-                for (int i = 0; i < events.size(); i++) {
-                    final EventLogStore.EventLogEntry entry = events.get(i);
-                    final Date date = new Date(entry.timestamp);
-                    final String when = dateFormat.format(date) + " " + timeFormat.format(date);
-                    final String label = entry.alarmLabel == null || entry.alarmLabel.isEmpty()
-                        ? getString(R.string.mighty_event_log_untitled_alarm)
-                        : entry.alarmLabel;
-                    final String type = formatEventType(entry.eventType);
-                    final String details = entry.details;
-
-                    if (details == null || details.isEmpty()) {
-                        items[i] = getString(R.string.mighty_event_log_entry_no_details, when, type, label);
-                    } else {
-                        items[i] = getString(R.string.mighty_event_log_entry, when, type, label, details);
-                    }
-                }
-
-                new MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.mighty_view_event_log)
-                    .setItems(items, null)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .setNeutralButton(R.string.mighty_export_event_log, (dialog, which) -> exportEventLog())
-                    .show();
-            });
-        });
-    }
-
-    private String formatEventType(String eventType) {
-        if (eventType == null) {
-            return "";
-        }
-        if (EventLogStore.EVENT_STOPWATCH_STOPPED.equals(eventType)) {
-            return getString(R.string.mighty_event_log_stopwatch_stopped);
-        }
-        return eventType;
+        EventLogUi.show(this, this::exportEventLog);
     }
 
     private void exportEventLog() {

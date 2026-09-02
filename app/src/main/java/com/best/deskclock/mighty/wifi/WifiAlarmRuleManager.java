@@ -80,7 +80,7 @@ public final class WifiAlarmRuleManager {
         LogUtils.i("WifiAlarmRuleManager: applied rule to alarm %d -> enabled=%b (ssid=%s, condition=%s, action=%s)",
             alarm.id, desiredEnabled, currentSsid, alarm.wifiCondition, alarm.wifiAction);
 
-        EventLogStore.logEvent(cr, "WIFI_RULE_APPLIED", alarm.stableUuid, alarm.label,
+        EventLogStore.logEvent(cr, EventLogStore.EVENT_WIFI_RULE_APPLIED, alarm.stableUuid, alarm.label,
             "ssid=" + currentSsid + ", condition=" + alarm.wifiCondition + ", action=" + alarm.wifiAction);
     }
 

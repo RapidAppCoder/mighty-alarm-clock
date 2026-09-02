@@ -1515,6 +1515,34 @@
     <string name="mighty_event_log_entry_no_details">%1$s\n%2$s — %3$s</string>
     <string name="mighty_event_log_untitled_alarm">(no label)</string>
     <string name="mighty_event_log_stopwatch_stopped">Stopwatch stopped</string>
+    <string name="mighty_stats_window_today">Today</string>
+    <string name="mighty_stats_window_week">Week</string>
+    <string name="mighty_stats_window_month">Month</string>
+    <string name="mighty_stats_window_all">All</string>
+    <string name="mighty_device_stats_totals">Rings:&#160;%1$d\nSnoozes:&#160;%2$d\nDismissed:&#160;%3$d\nMissed:&#160;%4$d\nDeleted:&#160;%5$d</string>
+    <string name="mighty_device_stats_per_alarm_title">Per alarm</string>
+    <!-- Non-breaking spaces keep each label with its number. Two lines so single-digit counts do not wrap alone. -->
+    <string name="mighty_device_stats_per_alarm_counts">Rings&#160;%1$d · Snoozes&#160;%2$d\nDismissed&#160;%3$d · Missed&#160;%4$d</string>
+    <string name="mighty_device_stats_open_alarm">Open alarm %1$s</string>
+    <string name="mighty_device_stats_empty_window">No events in this period</string>
+    <string name="mighty_event_log_today">Today</string>
+    <string name="mighty_event_log_yesterday">Yesterday</string>
+    <string name="mighty_event_log_window_all">All</string>
+    <string name="mighty_event_log_filter_all_types">All event types</string>
+    <string name="mighty_event_log_filter_all_alarms">All alarms</string>
+    <string name="mighty_event_log_filter_empty">No events match these filters</string>
+    <string name="mighty_event_log_type_fired">Rang</string>
+    <string name="mighty_event_log_type_snoozed">Snoozed</string>
+    <string name="mighty_event_log_type_dismissed">Dismissed</string>
+    <string name="mighty_event_log_type_missed">Missed</string>
+    <string name="mighty_event_log_type_disabled">Disabled</string>
+    <string name="mighty_event_log_type_deleted">Deleted</string>
+    <string name="mighty_event_log_type_created">Created</string>
+    <string name="mighty_event_log_type_updated">Updated</string>
+    <string name="mighty_event_log_type_wifi_rule">Wi-Fi rule applied</string>
+    <string name="mighty_event_log_type_moved_exchange">Moved to exchange</string>
+    <string name="mighty_event_log_type_accepted_exchange">Accepted from exchange</string>
+    <string name="mighty_event_log_type_imported_exchange">Imported from exchange</string>
 
     <string name="mighty_category_global_mute">Global mute</string>
     <!-- Title of the global mute preference and dialog -->
