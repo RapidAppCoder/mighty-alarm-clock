@@ -127,6 +127,9 @@ public final class AlarmFragment extends DeskClockFragment
     // can not be found, and toast message will pop up that the alarm has be deleted.
     public static final String SCROLL_TO_ALARM_INTENT_EXTRA = "deskclock.scroll.to.alarm";
 
+    // Opens the alarm editor for the parcelable Alarm stored under this extra.
+    public static final String EDIT_ALARM_INTENT_EXTRA = "deskclock.edit.alarm";
+
     private static final String KEY_SELECTED_ALARM = "key_selected_alarm";
 
     private static final String KEY_SIDE_BUTTONS_VISIBLE = "side_buttons_visible";
@@ -168,6 +171,7 @@ public final class AlarmFragment extends DeskClockFragment
     // Data
     private Loader<?> mCursorLoader;
     private Alarm mPendingAlarmToEdit = null;
+    private boolean mPendingAlarmToEditIsNew = true;
     private long mScrollToAlarmId = Alarm.INVALID_ID;
     private long mCurrentUpdateToken;
     private String mLastSortOrder = null;
@@ -873,16 +877,39 @@ public final class AlarmFragment extends DeskClockFragment
 
                 // Remove the CREATE_NEW extra now that we've processed it.
                 intent.removeExtra(ALARM_CREATE_NEW_INTENT_EXTRA);
-            } else if (intent.hasExtra(SCROLL_TO_ALARM_INTENT_EXTRA)) {
+            } else if (intent.hasExtra(SCROLL_TO_ALARM_INTENT_EXTRA)
+                || intent.hasExtra(EDIT_ALARM_INTENT_EXTRA)) {
                 UiDataModel.getUiDataModel().setSelectedTab(ALARMS);
 
+                final Alarm editAlarm = SdkUtils.isAtLeastAndroid13()
+                    ? intent.getParcelableExtra(EDIT_ALARM_INTENT_EXTRA, Alarm.class)
+                    : intent.getParcelableExtra(EDIT_ALARM_INTENT_EXTRA);
+                if (editAlarm != null) {
+                    mPendingAlarmToEdit = editAlarm;
+                    mPendingAlarmToEditIsNew = false;
+                    intent.removeExtra(EDIT_ALARM_INTENT_EXTRA);
+                }
+
                 long alarmId = intent.getLongExtra(SCROLL_TO_ALARM_INTENT_EXTRA, Alarm.INVALID_ID);
+                if (alarmId == Alarm.INVALID_ID && editAlarm != null) {
+                    alarmId = editAlarm.id;
+                }
                 if (alarmId != Alarm.INVALID_ID) {
                     setSmoothScrollStableId(alarmId);
                     if (mCursorLoader != null && mCursorLoader.isStarted()) {
                         // We need to force a reload here to make sure we have the latest view
                         // of the data to scroll to.
                         mCursorLoader.forceLoad();
+                    } else if (editAlarm != null && mBinding != null) {
+                        mBinding.alarmRecyclerView.post(() -> {
+                            if (mBinding != null && mPendingAlarmToEdit != null) {
+                                final Alarm alarmToOpen = mPendingAlarmToEdit;
+                                final boolean isNew = mPendingAlarmToEditIsNew;
+                                mPendingAlarmToEdit = null;
+                                mPendingAlarmToEditIsNew = true;
+                                openBottomSheetWhenIdle(alarmToOpen, isNew);
+                            }
+                        });
                     }
                 }
 
@@ -1215,6 +1242,9 @@ public final class AlarmFragment extends DeskClockFragment
      * Perform smooth scroll to position.
      */
     public void smoothScrollTo(int position) {
+        if (mBinding == null) {
+            return;
+        }
         mBinding.alarmRecyclerView.smoothScrollToPosition(position);
     }
 
@@ -1369,11 +1399,13 @@ public final class AlarmFragment extends DeskClockFragment
             // Check if a newly created alarm is waiting to be edited.
             if (mPendingAlarmToEdit != null) {
                 final Alarm alarmToOpen = mPendingAlarmToEdit;
+                final boolean isNew = mPendingAlarmToEditIsNew;
                 mPendingAlarmToEdit = null;
+                mPendingAlarmToEditIsNew = true;
 
                 mBinding.alarmRecyclerView.post(() -> {
                     if (mBinding != null) {
-                        openBottomSheetWhenIdle(alarmToOpen);
+                        openBottomSheetWhenIdle(alarmToOpen, isNew);
                     }
                 });
             }
@@ -1448,6 +1480,13 @@ public final class AlarmFragment extends DeskClockFragment
      * <p>It handles potential race conditions between the database Loader and the async callback.</p>
      */
     public void setPendingAlarmToEdit(Alarm newAlarm) {
+        if (mBinding == null || !isAdded()) {
+            mPendingAlarmToEdit = newAlarm;
+            mPendingAlarmToEditIsNew = true;
+            setSmoothScrollStableId(newAlarm.id);
+            return;
+        }
+
         // Check if the database Loader has already updated the adapter before this callback.
         boolean alreadyInList = false;
         for (int i = 0; i < mItemAdapter.getItemCount(); i++) {
@@ -1465,12 +1504,13 @@ public final class AlarmFragment extends DeskClockFragment
 
             mBinding.alarmRecyclerView.post(() -> {
                 if (mBinding != null) {
-                    openBottomSheetWhenIdle(newAlarm);
+                    openBottomSheetWhenIdle(newAlarm, true);
                 }
             });
         } else {
             // The callback was faster than the Loader; 'setAdapterItems' will handle it once the Loader finishes.
             mPendingAlarmToEdit = newAlarm;
+            mPendingAlarmToEditIsNew = true;
             setSmoothScrollStableId(newAlarm.id);
         }
     }
@@ -1478,7 +1518,11 @@ public final class AlarmFragment extends DeskClockFragment
     /**
      * Waits for the RecyclerView's smooth scrolling to finish before proceeding.
      */
-    private void openBottomSheetWhenIdle(Alarm alarm) {
+    private void openBottomSheetWhenIdle(Alarm alarm, boolean isNewAlarm) {
+        if (mBinding == null || !isAdded()) {
+            return;
+        }
+
         // Check if the list scrolls to the new alarm.
         if (mBinding.alarmRecyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
             mBinding.alarmRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -1486,44 +1530,49 @@ public final class AlarmFragment extends DeskClockFragment
                 public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         recyclerView.removeOnScrollListener(this);
-                        checkAnimatorAndOpen(alarm);
+                        checkAnimatorAndOpen(alarm, isNewAlarm);
                     }
                 }
             });
         } else {
             // No scrolling in progress, proceed directly.
-            checkAnimatorAndOpen(alarm);
+            checkAnimatorAndOpen(alarm, isNewAlarm);
         }
     }
 
     /**
      * Waits for both global UI transitions (EmptyView) and RecyclerView item animations to finish.
      */
-    private void checkAnimatorAndOpen(Alarm alarm) {
+    private void checkAnimatorAndOpen(Alarm alarm, boolean isNewAlarm) {
+        if (mBinding == null || !isAdded()) {
+            return;
+        }
+
         // Check if a global layout transition (like Fade IN/OUT of the empty view) is running.
         if (mIsUiTransitioning) {
             // Check again on the next rendering frame.
-            mBinding.alarmRecyclerView.postOnAnimation(() -> checkAnimatorAndOpen(alarm));
+            mBinding.alarmRecyclerView.postOnAnimation(() -> checkAnimatorAndOpen(alarm, isNewAlarm));
             return;
         }
 
         // Check if a RecyclerView-specific item animation (insertion/expansion) is running.
         RecyclerView.ItemAnimator animator = mBinding.alarmRecyclerView.getItemAnimator();
         if (animator != null && animator.isRunning()) {
-            animator.isRunning(() -> displayBottomSheet(alarm));
+            animator.isRunning(() -> displayBottomSheet(alarm, isNewAlarm));
         } else {
             // The list is perfectly static and fully rendered.
-            displayBottomSheet(alarm);
+            displayBottomSheet(alarm, isNewAlarm);
         }
     }
 
     /**
      * Final trigger to safely display the BottomSheet.
      */
-    private void displayBottomSheet(Alarm alarm) {
-        if (isAdded()) {
-            mAlarmTimeClickHandler.displayBottomSheetDialog(alarm, true);
+    private void displayBottomSheet(Alarm alarm, boolean isNewAlarm) {
+        if (!isAdded() || mAlarmTimeClickHandler == null) {
+            return;
         }
+        mAlarmTimeClickHandler.displayBottomSheetDialog(alarm, isNewAlarm);
     }
 
     public void removeItem(AlarmItemHolder itemHolder) {
