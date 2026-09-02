@@ -322,6 +322,22 @@ public final class ClockContract {
          * <p>Type: INTEGER</p>
          */
         String INTERVAL_FIRE_COUNT = "interval_fire_count";
+
+        /**
+         * Exchange hand-off state for this alarm. One of {@link #EXCHANGE_NONE},
+         * {@link #EXCHANGE_MOVED} or {@link #EXCHANGE_ACCEPTED}.
+         * <p>Type: INTEGER</p>
+         */
+        String EXCHANGE_STATUS = "exchange_status";
+
+        /** Not involved in an exchange hand-off. */
+        int EXCHANGE_NONE = 0;
+
+        /** Written to an exchange folder; waiting for the counterpart to take it. */
+        int EXCHANGE_MOVED = 1;
+
+        /** Counterpart claimed the transfer (the exchange file disappeared). */
+        int EXCHANGE_ACCEPTED = 2;
     }
 
     /**

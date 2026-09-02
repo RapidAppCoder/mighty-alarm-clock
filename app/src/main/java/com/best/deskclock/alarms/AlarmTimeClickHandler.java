@@ -35,6 +35,7 @@ import com.best.deskclock.dialogfragment.MaterialTimePickerDialogFragment;
 import com.best.deskclock.dialogfragment.SpinnerTimePickerDialogFragment;
 import com.best.deskclock.events.Events;
 import com.best.deskclock.mighty.LastCreatedAlarmDefaults;
+import com.best.deskclock.mighty.exchange.ExchangeManager;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.provider.Tag;
@@ -101,6 +102,10 @@ public final class AlarmTimeClickHandler {
                 AlarmVisualCache.invalidate(alarm.id);
                 if (alarm.isIntervalRepeating()) {
                     alarm.intervalFireCount = 0;
+                }
+                if (alarm.exchangeStatus != Alarm.EXCHANGE_NONE) {
+                    alarm.exchangeStatus = Alarm.EXCHANGE_NONE;
+                    ExchangeManager.clearOutboundForAlarm(mContext, alarm.stableUuid);
                 }
             }
 

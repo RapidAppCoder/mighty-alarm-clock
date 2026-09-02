@@ -31,7 +31,7 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
     static final String ALARM_TAGS_TABLE_NAME = "alarm_tags";
     static final String EVENT_LOG_TABLE_NAME = "event_log";
 
-    private static final int DATABASE_VERSION = 28;
+    private static final int DATABASE_VERSION = 29;
     private static final int MINIMUM_SUPPORTED_VERSION = 15;
 
     public ClockDatabaseHelper(Context context) {
@@ -83,7 +83,8 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
                 ClockContract.AlarmsColumns.WIFI_ACTION_ENABLE + "', " +
             ClockContract.AlarmsColumns.REPEAT_INTERVAL_MINUTES + " INTEGER NOT NULL DEFAULT 0, " +
             ClockContract.AlarmsColumns.REPEAT_MAX_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
-            ClockContract.AlarmsColumns.INTERVAL_FIRE_COUNT + " INTEGER NOT NULL DEFAULT 0);");
+            ClockContract.AlarmsColumns.INTERVAL_FIRE_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
+            ClockContract.AlarmsColumns.EXCHANGE_STATUS + " INTEGER NOT NULL DEFAULT 0);");
 
         LogUtils.i("Alarms Table created");
     }
@@ -429,6 +430,13 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
                 + " ADD COLUMN " + ClockContract.AlarmsColumns.INTERVAL_FIRE_COUNT
                 + " INTEGER NOT NULL DEFAULT 0;");
             LogUtils.i("Added interval repeat columns for version 28 upgrade.");
+        }
+
+        if (oldVersion < 29) {
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME
+                + " ADD COLUMN " + ClockContract.AlarmsColumns.EXCHANGE_STATUS
+                + " INTEGER NOT NULL DEFAULT 0;");
+            LogUtils.i("Added exchange_status column for version 29 upgrade.");
         }
     }
 

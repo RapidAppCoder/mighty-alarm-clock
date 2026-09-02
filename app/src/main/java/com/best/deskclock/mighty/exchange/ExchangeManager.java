@@ -68,6 +68,7 @@ public final class ExchangeManager {
     private static final String KEY_FOLDERS = "exchange_folders";
     private static final String KEY_INBOX = "exchange_inbox";
     private static final String KEY_PROCESSED_PREFIX = "exchange_processed_";
+    private static final String KEY_OUTBOUND_PREFIX = "exchange_outbound_";
     private static final String KEY_DEVICE_ID = "exchange_device_id";
     private static final String KEY_DEVICE_NAME = "exchange_device_name";
     private static final String KEY_LAST_PRESENCE_FILE_PREFIX = "exchange_presence_file_";
@@ -279,6 +280,7 @@ public final class ExchangeManager {
             prefs(context).edit()
                 .remove(KEY_LAST_PRESENCE_FILE_PREFIX + removed.name)
                 .remove(KEY_PROCESSED_PREFIX + removed.name)
+                .remove(KEY_OUTBOUND_PREFIX + removed.name)
                 .apply();
             if (folders.isEmpty()) {
                 ExchangeScanWorker.cancel(context);
@@ -297,6 +299,66 @@ public final class ExchangeManager {
         final ExchangeFolder existing = folders.get(index);
         folders.set(index, new ExchangeFolder(existing.name, existing.treeUri, policy));
         saveFolders(context, folders);
+    }
+
+    /**
+     * Changes the in-app display name of the folder at {@code index}. The on-disk / Syncthing
+     * folder is left untouched. Prefs keys, inbox entries and the matching import tag are migrated.
+     *
+     * @return {@code false} if the name is empty or already used by another folder
+     */
+    public static boolean renameFolder(Context context, int index, String newDisplayName) {
+        if (newDisplayName == null) {
+            return false;
+        }
+        final String newName = newDisplayName.trim();
+        if (newName.isEmpty()) {
+            return false;
+        }
+        final List<ExchangeFolder> folders = getFolders(context);
+        if (index < 0 || index >= folders.size()) {
+            return false;
+        }
+        final ExchangeFolder existing = folders.get(index);
+        if (newName.equals(existing.name)) {
+            return true;
+        }
+        for (int i = 0; i < folders.size(); i++) {
+            if (i != index && newName.equals(folders.get(i).name)) {
+                return false;
+            }
+        }
+        folders.set(index, new ExchangeFolder(newName, existing.treeUri, existing.importPolicy));
+        saveFolders(context, folders);
+        migrateFolderPrefKeys(context, existing.name, newName);
+        renameInboxFolderName(context, existing.name, newName);
+        renameFolderTag(context, existing.name, newName);
+        return true;
+    }
+
+    /**
+     * Drops outbound tracking for {@code alarmUuid} across every exchange folder. Call this when
+     * the user re-enables a previously moved alarm so a later file deletion is not treated as
+     * acceptance.
+     */
+    public static void clearOutboundForAlarm(Context context, String alarmUuid) {
+        if (TextUtils.isEmpty(alarmUuid)) {
+            return;
+        }
+        for (ExchangeFolder folder : getFolders(context)) {
+            final List<JSONObject> remaining = new ArrayList<>();
+            boolean changed = false;
+            for (JSONObject entry : getOutboundEntries(context, folder)) {
+                if (alarmUuid.equals(entry.optString("alarmUuid"))) {
+                    changed = true;
+                } else {
+                    remaining.add(entry);
+                }
+            }
+            if (changed) {
+                saveOutboundEntries(context, folder, remaining);
+            }
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -469,19 +531,25 @@ public final class ExchangeManager {
             if (target != null) {
                 transfer.put("to", new Device(target.deviceId, target.deviceName, 0L).toJson());
             }
-            transfer.put("alarm", alarmToJson(alarm));
+            transfer.put("alarm", alarmToJson(context, alarm));
 
             final String fileName = TRANSFER_FILE_PREFIX + transferId + JSON_SUFFIX;
             writeOrReplaceJson(context, root, fileName, transfer);
 
+            addOutboundEntry(context, folder, fileName, alarm.stableUuid);
+            final Set<String> processed = getProcessedFileNames(context, folder);
+            processed.add(fileName);
+            saveProcessedFileNames(context, folder, processed);
+
             alarm.enabled = false;
+            alarm.exchangeStatus = Alarm.EXCHANGE_MOVED;
             alarm.updateAlarm(context.getContentResolver());
             AlarmStateManager.deleteAllInstances(context, alarm.id);
 
             final String detail = target == null
                 ? "folder=" + folder.name
                 : "folder=" + folder.name + ",to=" + target.deviceName;
-            EventLogStore.logEvent(context.getContentResolver(), "ALARM_MOVED_TO_EXCHANGE", alarm.stableUuid,
+            EventLogStore.logEvent(context.getContentResolver(), EventLogStore.EVENT_ALARM_MOVED_TO_EXCHANGE, alarm.stableUuid,
                 alarm.label, detail);
 
             return true;
@@ -491,7 +559,7 @@ public final class ExchangeManager {
         }
     }
 
-    private static JSONObject alarmToJson(Alarm alarm) throws JSONException {
+    private static JSONObject alarmToJson(Context context, Alarm alarm) throws JSONException {
         final JSONObject a = new JSONObject();
         a.put("stableUuid", alarm.stableUuid);
         a.put("hour", alarm.hour);
@@ -501,6 +569,25 @@ public final class ExchangeManager {
         a.put("ringtone", alarm.alert == null ? JSONObject.NULL : alarm.alert.toString());
         a.put("vibrate", alarm.vibrate);
         a.put("snoozeDuration", alarm.snoozeDuration);
+
+        // Tags are identified by name across devices; numeric ids are device-local and must not
+        // be transferred.
+        final JSONArray tags = new JSONArray();
+        for (Tag tag : Tag.getTagsForAlarm(context.getContentResolver(), alarm.id)) {
+            if (TextUtils.isEmpty(tag.name)) {
+                continue;
+            }
+            final JSONObject t = new JSONObject();
+            t.put("name", tag.name);
+            t.put("color", tag.color);
+            if (TextUtils.isEmpty(tag.ringtoneUri)) {
+                t.put("ringtoneUri", JSONObject.NULL);
+            } else {
+                t.put("ringtoneUri", tag.ringtoneUri);
+            }
+            tags.put(t);
+        }
+        a.put("tags", tags);
         return a;
     }
 
@@ -562,12 +649,21 @@ public final class ExchangeManager {
 
             final Device local = localDevice(context);
             final Set<String> processed = getProcessedFileNames(context, folder);
+            final Set<String> presentTransfers = new HashSet<>();
+            boolean sawDeviceFile = false;
 
             for (DocumentFile file : root.listFiles()) {
                 final String name = file.getName();
-                if (name == null || !name.startsWith(TRANSFER_FILE_PREFIX) || !name.endsWith(JSON_SUFFIX)) {
+                if (name == null) {
                     continue;
                 }
+                if (name.startsWith(DEVICE_FILE_PREFIX) && name.endsWith(JSON_SUFFIX)) {
+                    sawDeviceFile = true;
+                }
+                if (!name.startsWith(TRANSFER_FILE_PREFIX) || !name.endsWith(JSON_SUFFIX)) {
+                    continue;
+                }
+                presentTransfers.add(name);
                 if (processed.contains(name)) {
                     continue;
                 }
@@ -595,6 +691,9 @@ public final class ExchangeManager {
             }
 
             saveProcessedFileNames(context, folder, processed);
+            if (sawDeviceFile) {
+                reconcileOutbound(context, folder, presentTransfers);
+            }
         } catch (Exception e) {
             LogUtils.e("ExchangeManager: failed to scan folder " + folder.name, e);
         }
@@ -611,10 +710,7 @@ public final class ExchangeManager {
         final Device to = Device.fromJson(transfer.optJSONObject("to"));
 
         if (folder.importPolicy == ImportPolicy.AUTO) {
-            final Alarm imported = createAlarmFromJson(context, alarmJson);
-            if (imported != null) {
-                applyFolderTag(context, imported, folder.name);
-            }
+            createAlarmFromJson(context, alarmJson, folder.name);
             deleteTransferFile(context, folder, fileName);
             LogUtils.i("ExchangeManager: auto-imported alarm from %s/%s", folder.name, fileName);
         } else {
@@ -716,10 +812,7 @@ public final class ExchangeManager {
      */
     public static void acceptImport(Context context, PendingImport pending) {
         try {
-            final Alarm imported = createAlarmFromJson(context, new JSONObject(pending.alarmJson));
-            if (imported != null) {
-                applyFolderTag(context, imported, pending.folderName);
-            }
+            createAlarmFromJson(context, new JSONObject(pending.alarmJson), pending.folderName);
         } catch (JSONException e) {
             LogUtils.e("ExchangeManager: failed to accept import " + pending.id, e);
         }
@@ -771,7 +864,8 @@ public final class ExchangeManager {
     }
 
     @Nullable
-    private static Alarm createAlarmFromJson(Context context, JSONObject alarmJson) {
+    private static Alarm createAlarmFromJson(Context context, JSONObject alarmJson,
+                                               @Nullable String folderName) {
         try {
             // Avoid Alarm()'s default constructor: it reads ringtone settings via DataModel, which
             // may only be called on the main thread. Import/scan often run on a background executor.
@@ -820,7 +914,13 @@ public final class ExchangeManager {
             instance.addInstance(cr);
             AlarmStateManager.registerInstance(context, instance, true);
 
-            EventLogStore.logEvent(cr, "ALARM_IMPORTED_FROM_EXCHANGE", saved.stableUuid, saved.label, null);
+            // SQLite may reuse a deleted alarm's rowid. Without foreign keys, leftover
+            // alarm_tags rows would then attach unrelated local tags (e.g. "Kleinanzeigen")
+            // to the newly imported alarm.
+            Tag.clearTagsForAlarm(cr, saved.id);
+            applyTransferredTags(context, saved, alarmJson);
+            applyFolderTag(context, saved, folderName);
+            EventLogStore.logEvent(cr, EventLogStore.EVENT_ALARM_IMPORTED_FROM_EXCHANGE, saved.stableUuid, saved.label, null);
             return saved;
         } catch (Exception e) {
             LogUtils.e("ExchangeManager: failed to create alarm from imported JSON", e);
@@ -829,34 +929,220 @@ public final class ExchangeManager {
     }
 
     /**
-     * Ensures a tag named like the exchange folder exists, then assigns it to the alarm.
+     * Ensures a tag named like the local exchange folder exists, then assigns it to the alarm.
      */
-    private static void applyFolderTag(Context context, Alarm alarm, String folderName) {
+    private static void applyFolderTag(Context context, Alarm alarm, @Nullable String folderName) {
         if (alarm == null || alarm.id == Alarm.INVALID_ID || TextUtils.isEmpty(folderName)) {
             return;
         }
-        final Tag tag = ensureFolderTag(context, folderName.trim());
-        if (tag == null || tag.id == Tag.INVALID_ID) {
+        final String name = folderName.trim();
+        if (name.isEmpty()) {
             return;
         }
-        Tag.addTagToAlarm(context.getContentResolver(), alarm.id, tag.id);
+        final ContentResolver cr = context.getContentResolver();
+        Tag tag = findTagByName(cr, name);
+        if (tag == null) {
+            tag = new Tag(name, TagColorUtils.nextAutoColor(cr)).addTag(cr);
+        }
+        if (tag != null && tag.id != Tag.INVALID_ID) {
+            Tag.addTagToAlarm(cr, alarm.id, tag.id);
+        }
+    }
+
+    /**
+     * Assigns tags from the transfer JSON by name. Numeric tag ids are device-local and ignored.
+     * Missing names are created on this device; existing names are reused as-is.
+     */
+    private static void applyTransferredTags(Context context, Alarm alarm, JSONObject alarmJson) {
+        if (alarm == null || alarm.id == Alarm.INVALID_ID || alarmJson == null) {
+            return;
+        }
+        final JSONArray tags = alarmJson.optJSONArray("tags");
+        if (tags == null) {
+            return;
+        }
+        final ContentResolver cr = context.getContentResolver();
+        for (int i = 0; i < tags.length(); i++) {
+            final JSONObject tagJson = tags.optJSONObject(i);
+            if (tagJson == null) {
+                continue;
+            }
+            final String name = tagJson.optString("name", "").trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            Tag tag = findTagByName(cr, name);
+            if (tag == null) {
+                final int color = tagJson.optInt("color", 0);
+                tag = new Tag(name, color != 0 ? color : TagColorUtils.nextAutoColor(cr));
+                if (!tagJson.isNull("ringtoneUri")) {
+                    final String ringtone = tagJson.optString("ringtoneUri", null);
+                    if (!TextUtils.isEmpty(ringtone)) {
+                        tag.ringtoneUri = ringtone;
+                    }
+                }
+                tag = tag.addTag(cr);
+            }
+            if (tag != null && tag.id != Tag.INVALID_ID) {
+                Tag.addTagToAlarm(cr, alarm.id, tag.id);
+            }
+        }
     }
 
     @Nullable
-    private static Tag ensureFolderTag(Context context, String folderName) {
-        final ContentResolver cr = context.getContentResolver();
+    private static Tag findTagByName(ContentResolver cr, String name) {
         for (Tag existing : Tag.getTags(cr)) {
-            if (folderName.equals(existing.name)) {
+            if (name.equals(existing.name)) {
                 return existing;
             }
         }
-        final Tag tag = new Tag(folderName, TagColorUtils.nextAutoColor(cr));
-        return tag.addTag(cr);
+        return null;
     }
 
     // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
+
+    private static void migrateFolderPrefKeys(Context context, String oldName, String newName) {
+        final SharedPreferences p = prefs(context);
+        final SharedPreferences.Editor editor = p.edit();
+        migratePrefString(p, editor, KEY_PROCESSED_PREFIX + oldName, KEY_PROCESSED_PREFIX + newName);
+        migratePrefString(p, editor, KEY_LAST_PRESENCE_FILE_PREFIX + oldName,
+            KEY_LAST_PRESENCE_FILE_PREFIX + newName);
+        migratePrefString(p, editor, KEY_OUTBOUND_PREFIX + oldName, KEY_OUTBOUND_PREFIX + newName);
+        editor.apply();
+    }
+
+    private static void migratePrefString(SharedPreferences p, SharedPreferences.Editor editor,
+                                          String oldKey, String newKey) {
+        if (!p.contains(oldKey)) {
+            return;
+        }
+        editor.putString(newKey, p.getString(oldKey, ""));
+        editor.remove(oldKey);
+    }
+
+    private static void renameInboxFolderName(Context context, String oldName, String newName) {
+        try {
+            final JSONArray inbox = new JSONArray(prefs(context).getString(KEY_INBOX, "[]"));
+            boolean changed = false;
+            for (int i = 0; i < inbox.length(); i++) {
+                final JSONObject entry = inbox.getJSONObject(i);
+                if (oldName.equals(entry.optString("folderName"))) {
+                    entry.put("folderName", newName);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                prefs(context).edit().putString(KEY_INBOX, inbox.toString()).apply();
+            }
+        } catch (JSONException e) {
+            LogUtils.e("ExchangeManager: failed to rename inbox folder names", e);
+        }
+    }
+
+    /**
+     * Renames the import tag that matches the old folder display name. If a tag with the new name
+     * already exists, alarms on the old tag are merged onto it and the old tag is deleted.
+     */
+    private static void renameFolderTag(Context context, String oldName, String newName) {
+        if (TextUtils.isEmpty(oldName) || TextUtils.isEmpty(newName) || oldName.equals(newName)) {
+            return;
+        }
+        final ContentResolver cr = context.getContentResolver();
+        final Tag oldTag = findTagByName(cr, oldName);
+        if (oldTag == null) {
+            return;
+        }
+        final Tag existingNew = findTagByName(cr, newName);
+        if (existingNew == null) {
+            oldTag.name = newName;
+            oldTag.updateTag(cr);
+            return;
+        }
+        for (Long alarmId : Tag.getAlarmIdsForTag(cr, oldTag.id)) {
+            Tag.addTagToAlarm(cr, alarmId, existingNew.id);
+        }
+        Tag.deleteTag(cr, oldTag.id);
+    }
+
+    private static List<JSONObject> getOutboundEntries(Context context, ExchangeFolder folder) {
+        final List<JSONObject> result = new ArrayList<>();
+        try {
+            final JSONArray array = new JSONArray(prefs(context).getString(KEY_OUTBOUND_PREFIX + folder.name, "[]"));
+            for (int i = 0; i < array.length(); i++) {
+                final JSONObject entry = array.optJSONObject(i);
+                if (entry != null) {
+                    result.add(entry);
+                }
+            }
+        } catch (JSONException ignored) {
+            // No outbound tracking yet.
+        }
+        return result;
+    }
+
+    private static void saveOutboundEntries(Context context, ExchangeFolder folder, List<JSONObject> entries) {
+        final JSONArray array = new JSONArray();
+        for (JSONObject entry : entries) {
+            array.put(entry);
+        }
+        prefs(context).edit().putString(KEY_OUTBOUND_PREFIX + folder.name, array.toString()).apply();
+    }
+
+    private static void addOutboundEntry(Context context, ExchangeFolder folder, String fileName,
+                                         String alarmUuid) {
+        if (TextUtils.isEmpty(fileName) || TextUtils.isEmpty(alarmUuid)) {
+            return;
+        }
+        try {
+            final List<JSONObject> entries = getOutboundEntries(context, folder);
+            final JSONObject entry = new JSONObject();
+            entry.put("fileName", fileName);
+            entry.put("alarmUuid", alarmUuid);
+            entries.add(entry);
+            saveOutboundEntries(context, folder, entries);
+        } catch (JSONException e) {
+            LogUtils.e("ExchangeManager: failed to record outbound transfer", e);
+        }
+    }
+
+    /**
+     * Marks local alarms as accepted when their outbound transfer file is gone. Skipped unless the
+     * folder listing looked healthy (a Device-*.json was present) so an empty SAF listing cannot
+     * fake acceptance.
+     */
+    private static void reconcileOutbound(Context context, ExchangeFolder folder,
+                                          Set<String> presentTransfers) {
+        final List<JSONObject> remaining = new ArrayList<>();
+        boolean changed = false;
+        for (JSONObject entry : getOutboundEntries(context, folder)) {
+            final String fileName = entry.optString("fileName");
+            if (presentTransfers.contains(fileName)) {
+                remaining.add(entry);
+                continue;
+            }
+            changed = true;
+            markAlarmAccepted(context, entry.optString("alarmUuid"), folder.name);
+        }
+        if (changed) {
+            saveOutboundEntries(context, folder, remaining);
+        }
+    }
+
+    private static void markAlarmAccepted(Context context, String alarmUuid, String folderName) {
+        if (TextUtils.isEmpty(alarmUuid)) {
+            return;
+        }
+        final Alarm alarm = Alarm.getAlarmByStableUuid(context.getContentResolver(), alarmUuid);
+        if (alarm == null || alarm.exchangeStatus != Alarm.EXCHANGE_MOVED) {
+            return;
+        }
+        alarm.exchangeStatus = Alarm.EXCHANGE_ACCEPTED;
+        alarm.updateAlarm(context.getContentResolver());
+        EventLogStore.logEvent(context.getContentResolver(), EventLogStore.EVENT_ALARM_ACCEPTED_FROM_EXCHANGE,
+            alarm.stableUuid, alarm.label, "folder=" + folderName);
+    }
 
     private static Set<String> getProcessedFileNames(Context context, ExchangeFolder folder) {
         final Set<String> result = new HashSet<>();

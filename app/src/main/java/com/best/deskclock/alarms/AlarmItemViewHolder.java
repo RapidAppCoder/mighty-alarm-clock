@@ -38,6 +38,7 @@ import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.color.MaterialColors;
 
 import java.util.Calendar;
 import java.util.List;
@@ -166,30 +167,54 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         }
 
         final List<Tag> tags = Tag.getTagsForAlarm(context.getContentResolver(), alarm.id);
-        if (tags.isEmpty()) {
+        final boolean hasStatus = alarm.exchangeStatus == Alarm.EXCHANGE_MOVED
+            || alarm.exchangeStatus == Alarm.EXCHANGE_ACCEPTED;
+        if (tags.isEmpty() && !hasStatus) {
             chipGroup.setVisibility(GONE);
             return;
         }
 
         final float density = context.getResources().getDisplayMetrics().density;
+        if (alarm.exchangeStatus == Alarm.EXCHANGE_MOVED) {
+            addStatusChip(context, chipGroup, density,
+                context.getString(R.string.mighty_exchange_status_moved),
+                com.google.android.material.R.attr.colorSecondaryContainer,
+                com.google.android.material.R.attr.colorOnSecondaryContainer);
+        } else if (alarm.exchangeStatus == Alarm.EXCHANGE_ACCEPTED) {
+            addStatusChip(context, chipGroup, density,
+                context.getString(R.string.mighty_exchange_status_accepted),
+                com.google.android.material.R.attr.colorPrimaryContainer,
+                com.google.android.material.R.attr.colorOnPrimaryContainer);
+        }
         for (Tag tag : tags) {
             final int bg = TagColorUtils.displayColor(tag);
             final int fg = TagColorUtils.contrastingTextColor(bg);
-            final Chip chip = new Chip(context);
-            chip.setText(tag.name);
-            chip.setClickable(false);
-            chip.setCheckable(false);
-            chip.setFocusable(false);
-            chip.setEnsureMinTouchTargetSize(false);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            chip.setChipMinHeight(22f * density);
-            chip.setChipBackgroundColor(ColorStateList.valueOf(bg));
-            chip.setTextColor(fg);
-            chip.setChipStrokeWidth(0f);
-            chipGroup.addView(chip, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            addChip(context, chipGroup, density, tag.name, bg, fg);
         }
         chipGroup.setVisibility(VISIBLE);
+    }
+
+    private void addStatusChip(Context context, ChipGroup chipGroup, float density, String text,
+                               int backgroundAttr, int foregroundAttr) {
+        final int bg = MaterialColors.getColor(context, backgroundAttr, Color.GRAY);
+        final int fg = MaterialColors.getColor(context, foregroundAttr, Color.BLACK);
+        addChip(context, chipGroup, density, text, bg, fg);
+    }
+
+    private void addChip(Context context, ChipGroup chipGroup, float density, String text, int bg, int fg) {
+        final Chip chip = new Chip(context);
+        chip.setText(text);
+        chip.setClickable(false);
+        chip.setCheckable(false);
+        chip.setFocusable(false);
+        chip.setEnsureMinTouchTargetSize(false);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        chip.setChipMinHeight(22f * density);
+        chip.setChipBackgroundColor(ColorStateList.valueOf(bg));
+        chip.setTextColor(fg);
+        chip.setChipStrokeWidth(0f);
+        chipGroup.addView(chip, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private void bindExpressiveCardBackground() {

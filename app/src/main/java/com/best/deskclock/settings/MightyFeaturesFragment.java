@@ -631,6 +631,7 @@ public class MightyFeaturesFragment extends ScreenFragment
         final ExchangeManager.ExchangeFolder folder = folders.get(folderIndex);
 
         final CharSequence[] actions = {
+            getString(R.string.mighty_exchange_folder_rename),
             getString(R.string.mighty_exchange_folder_change_policy),
             getString(R.string.delete),
         };
@@ -639,13 +640,49 @@ public class MightyFeaturesFragment extends ScreenFragment
             .setTitle(folder.name)
             .setItems(actions, (dialog, which) -> {
                 if (which == 0) {
-                    showExchangeFolderPolicyDialog(folderIndex);
+                    showExchangeFolderRenameDialog(folderIndex);
                 } else if (which == 1) {
+                    showExchangeFolderPolicyDialog(folderIndex);
+                } else if (which == 2) {
                     ExchangeManager.removeFolder(context, folderIndex);
                     CustomToast.show(context, R.string.mighty_exchange_folder_deleted);
                     refreshSummaries();
                     showManageExchangeFoldersDialog();
                 }
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    private void showExchangeFolderRenameDialog(int folderIndex) {
+        final Context context = requireContext();
+        final List<ExchangeManager.ExchangeFolder> folders = ExchangeManager.getFolders(context);
+        if (folderIndex < 0 || folderIndex >= folders.size()) {
+            return;
+        }
+        final ExchangeManager.ExchangeFolder folder = folders.get(folderIndex);
+        final EditText input = new EditText(context);
+        input.setHint(R.string.mighty_exchange_folder_name_hint);
+        input.setText(folder.name);
+        if (!TextUtils.isEmpty(folder.name)) {
+            input.setSelection(0, folder.name.length());
+        }
+
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.mighty_exchange_folder_rename)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                final String name = input.getText() != null ? input.getText().toString().trim() : "";
+                if (name.isEmpty()) {
+                    return;
+                }
+                if (!ExchangeManager.renameFolder(context, folderIndex, name)) {
+                    CustomToast.show(context, R.string.mighty_exchange_folder_name_taken);
+                    return;
+                }
+                CustomToast.show(context, R.string.mighty_exchange_folder_renamed);
+                refreshSummaries();
+                showManageExchangeFoldersDialog();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();

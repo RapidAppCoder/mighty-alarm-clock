@@ -1621,6 +1621,11 @@
     <string name="mighty_exchange_import_policy_auto">Import automatically</string>
     <string name="mighty_exchange_folder_actions_title">Exchange folder</string>
     <string name="mighty_exchange_folder_change_policy">Import behavior</string>
+    <string name="mighty_exchange_folder_rename">Rename</string>
+    <string name="mighty_exchange_folder_renamed">Exchange folder renamed</string>
+    <string name="mighty_exchange_folder_name_taken">That name is already used by another exchange folder</string>
+    <string name="mighty_exchange_status_moved">Moved</string>
+    <string name="mighty_exchange_status_accepted">Accepted</string>
     <string name="mighty_exchange_folder_deleted">Exchange folder removed</string>
     <string name="mighty_exchange_scan_now_title">Scan now</string>
     <string name="mighty_exchange_inbox_title">Inbox</string>

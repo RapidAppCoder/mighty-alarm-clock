@@ -20,8 +20,10 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.loader.content.CursorLoader;
 
 import com.best.deskclock.R;
@@ -162,7 +164,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         WIFI_ACTION,
         REPEAT_INTERVAL_MINUTES,
         REPEAT_MAX_COUNT,
-        INTERVAL_FIRE_COUNT
+        INTERVAL_FIRE_COUNT,
+        EXCHANGE_STATUS
     };
     private static final String[] QUERY_ALARMS_WITH_INSTANCES_COLUMNS = {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + _ID,
@@ -202,6 +205,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + REPEAT_INTERVAL_MINUTES,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + REPEAT_MAX_COUNT,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + INTERVAL_FIRE_COUNT,
+        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + EXCHANGE_STATUS,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.ALARM_STATE,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns._ID,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.YEAR,
@@ -263,28 +267,29 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     private static final int REPEAT_INTERVAL_MINUTES_INDEX = 34;
     private static final int REPEAT_MAX_COUNT_INDEX = 35;
     private static final int INTERVAL_FIRE_COUNT_INDEX = 36;
+    private static final int EXCHANGE_STATUS_INDEX = 37;
 
-    public static final int INSTANCE_STATE_INDEX = 37;
-    public static final int INSTANCE_ID_INDEX = 38;
-    public static final int INSTANCE_YEAR_INDEX = 39;
-    public static final int INSTANCE_MONTH_INDEX = 40;
-    public static final int INSTANCE_DAY_INDEX = 41;
-    public static final int INSTANCE_HOUR_INDEX = 42;
-    public static final int INSTANCE_MINUTE_INDEX = 43;
-    public static final int INSTANCE_LABEL_INDEX = 44;
-    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 45;
-    public static final int INSTANCE_VIBRATE_INDEX = 46;
-    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 47;
-    public static final int INSTANCE_FLASH_INDEX = 48;
-    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 49;
-    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 50;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 51;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 52;
-    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 53;
-    public static final int INSTANCE_ALARM_VOLUME_INDEX = 54;
-    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 55;
+    public static final int INSTANCE_STATE_INDEX = 38;
+    public static final int INSTANCE_ID_INDEX = 39;
+    public static final int INSTANCE_YEAR_INDEX = 40;
+    public static final int INSTANCE_MONTH_INDEX = 41;
+    public static final int INSTANCE_DAY_INDEX = 42;
+    public static final int INSTANCE_HOUR_INDEX = 43;
+    public static final int INSTANCE_MINUTE_INDEX = 44;
+    public static final int INSTANCE_LABEL_INDEX = 45;
+    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 46;
+    public static final int INSTANCE_VIBRATE_INDEX = 47;
+    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 48;
+    public static final int INSTANCE_FLASH_INDEX = 49;
+    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 50;
+    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 51;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 52;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 53;
+    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 54;
+    public static final int INSTANCE_ALARM_VOLUME_INDEX = 55;
+    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 56;
 
-    private static final int COLUMN_COUNT = INTERVAL_FIRE_COUNT_INDEX + 1;
+    private static final int COLUMN_COUNT = EXCHANGE_STATUS_INDEX + 1;
     private static final int ALARM_JOIN_INSTANCE_COLUMN_COUNT = INSTANCE_SNOOZE_COUNT_INDEX + 1;
     // Public fields
     public long id;
@@ -325,6 +330,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     public int repeatIntervalMinutes;
     public int repeatMaxCount;
     public int intervalFireCount;
+    public int exchangeStatus;
     public int instanceState;
 
     // Creates a default alarm at the current time.
@@ -374,6 +380,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatIntervalMinutes = 0;
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
+        this.exchangeStatus = EXCHANGE_NONE;
     }
 
     // Used to back up/restore the alarm
@@ -422,6 +429,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatIntervalMinutes = 0;
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
+        this.exchangeStatus = EXCHANGE_NONE;
     }
 
     // Used to create a clone of the given alarm
@@ -464,6 +472,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatIntervalMinutes = original.repeatIntervalMinutes;
         this.repeatMaxCount = original.repeatMaxCount;
         this.intervalFireCount = 0;
+        this.exchangeStatus = EXCHANGE_NONE;
         final long now = System.currentTimeMillis();
         this.createdAt = now;
         this.updatedAt = now;
@@ -506,6 +515,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         repeatIntervalMinutes = c.getInt(REPEAT_INTERVAL_MINUTES_INDEX);
         repeatMaxCount = c.getInt(REPEAT_MAX_COUNT_INDEX);
         intervalFireCount = c.getInt(INTERVAL_FIRE_COUNT_INDEX);
+        exchangeStatus = c.getInt(EXCHANGE_STATUS_INDEX);
 
         if (c.getColumnCount() == ALARM_JOIN_INSTANCE_COLUMN_COUNT) {
             instanceState = c.getInt(INSTANCE_STATE_INDEX);
@@ -560,6 +570,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         repeatIntervalMinutes = p.readInt();
         repeatMaxCount = p.readInt();
         intervalFireCount = p.readInt();
+        exchangeStatus = p.readInt();
     }
 
     public ContentValues createContentValues() {
@@ -603,6 +614,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         values.put(REPEAT_INTERVAL_MINUTES, repeatIntervalMinutes);
         values.put(REPEAT_MAX_COUNT, repeatMaxCount);
         values.put(INTERVAL_FIRE_COUNT, intervalFireCount);
+        values.put(EXCHANGE_STATUS, exchangeStatus);
 
         if (alert == null) {
             // We want to put null, so default alarm changes
@@ -652,6 +664,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         p.writeInt(repeatIntervalMinutes);
         p.writeInt(repeatMaxCount);
         p.writeInt(intervalFireCount);
+        p.writeInt(exchangeStatus);
     }
 
     public int describeContents() {
@@ -742,6 +755,18 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         }
 
         return null;
+    }
+
+    /**
+     * @return the alarm with {@code stableUuid}, or {@code null} if none exists.
+     */
+    @Nullable
+    public static Alarm getAlarmByStableUuid(ContentResolver cr, String stableUuid) {
+        if (TextUtils.isEmpty(stableUuid)) {
+            return null;
+        }
+        final List<Alarm> matches = getAlarms(cr, STABLE_UUID + "=?", stableUuid);
+        return matches.isEmpty() ? null : matches.get(0);
     }
 
     /**
@@ -1360,6 +1385,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             ", repeatIntervalMinutes=" + repeatIntervalMinutes +
             ", repeatMaxCount=" + repeatMaxCount +
             ", intervalFireCount=" + intervalFireCount +
+            ", exchangeStatus=" + exchangeStatus +
             '}';
     }
 

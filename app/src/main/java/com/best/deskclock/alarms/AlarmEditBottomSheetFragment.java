@@ -1037,13 +1037,20 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             return;
         }
         final List<Tag> tags = Tag.getTagsForAlarm(requireContext().getContentResolver(), mAlarm.id);
+        final StringBuilder builder = new StringBuilder();
+        if (mAlarm.exchangeStatus == Alarm.EXCHANGE_MOVED) {
+            builder.append(getString(R.string.mighty_exchange_status_moved));
+        } else if (mAlarm.exchangeStatus == Alarm.EXCHANGE_ACCEPTED) {
+            builder.append(getString(R.string.mighty_exchange_status_accepted));
+        }
         if (tags.isEmpty()) {
-            summary.setText(getString(R.string.mighty_tags_none));
+            summary.setText(builder.length() == 0
+                ? getString(R.string.mighty_tags_none)
+                : builder.toString());
             return;
         }
-        final StringBuilder builder = new StringBuilder();
         for (int i = 0; i < tags.size(); i++) {
-            if (i > 0) {
+            if (builder.length() > 0) {
                 builder.append(", ");
             }
             builder.append(tags.get(i).name);
@@ -1867,6 +1874,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         if (timeChanged) {
             mAlarm.enabled = true;
+        }
+
+        if (mAlarm.enabled && mAlarm.exchangeStatus != Alarm.EXCHANGE_NONE) {
+            mAlarm.exchangeStatus = Alarm.EXCHANGE_NONE;
+            ExchangeManager.clearOutboundForAlarm(requireContext(), mAlarm.stableUuid);
         }
 
         AlarmVisualCache.invalidate(mAlarm.id);

@@ -801,6 +801,11 @@
     <string name="mighty_exchange_import_policy_auto">Automatisch importieren</string>
     <string name="mighty_exchange_folder_actions_title">Austauschordner</string>
     <string name="mighty_exchange_folder_change_policy">Import-Verhalten</string>
+    <string name="mighty_exchange_folder_rename">Umbenennen</string>
+    <string name="mighty_exchange_folder_renamed">Austauschordner umbenannt</string>
+    <string name="mighty_exchange_folder_name_taken">Dieser Name wird bereits von einem anderen Austauschordner verwendet</string>
+    <string name="mighty_exchange_status_moved">Verschoben</string>
+    <string name="mighty_exchange_status_accepted">Angenommen</string>
     <string name="mighty_exchange_folder_deleted">Austauschordner entfernt</string>
     <string name="mighty_exchange_scan_now_title">Jetzt scannen</string>
     <string name="mighty_exchange_inbox_title">Posteingang</string>
