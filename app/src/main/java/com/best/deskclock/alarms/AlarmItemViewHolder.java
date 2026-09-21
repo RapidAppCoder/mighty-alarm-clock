@@ -17,6 +17,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -39,6 +40,7 @@ import com.best.deskclock.utils.Utils;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.textview.MaterialTextView;
 
 import java.util.Calendar;
 import java.util.List;
@@ -154,7 +156,24 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         bindPreemptiveDismissButton(context, alarm, alarmInstance);
         bindAlphaAnimation(alarm);
 
-        itemView.setContentDescription(mBinding.digitalClock.getText() + " " + alarm.getLabelOrDefault(context));
+        itemView.setContentDescription(rowContentDescription(context, alarm));
+    }
+
+    private static String wakeWindowOffsetText(Context context, Alarm alarm) {
+        final int minutes = Alarm.clampPickupWaitMinutes(alarm.pickupWaitMinutes);
+        return minutes % 60 == 0
+            ? context.getString(R.string.mighty_wake_window_offset_hours, minutes / 60)
+            : context.getString(R.string.mighty_wake_window_offset_minutes, minutes);
+    }
+
+    private String rowContentDescription(Context context, Alarm alarm) {
+        final String clock = String.valueOf(mBinding.digitalClock.getText());
+        final String label = alarm.getLabelOrDefault(context);
+        if (!alarm.pickupWaitEnabled) {
+            return clock + " " + label;
+        }
+        return clock + " " + context.getString(R.string.mighty_wake_window_list_description,
+            wakeWindowOffsetText(context, alarm)) + " " + label;
     }
 
     private void bindTags(Context context, Alarm alarm) {
@@ -169,12 +188,16 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         final List<Tag> tags = Tag.getTagsForAlarm(context.getContentResolver(), alarm.id);
         final boolean hasStatus = alarm.exchangeStatus == Alarm.EXCHANGE_MOVED
             || alarm.exchangeStatus == Alarm.EXCHANGE_ACCEPTED;
-        if (tags.isEmpty() && !hasStatus) {
+        final boolean wakeWindow = alarm.pickupWaitEnabled;
+        if (tags.isEmpty() && !hasStatus && !wakeWindow) {
             chipGroup.setVisibility(GONE);
             return;
         }
 
         final float density = context.getResources().getDisplayMetrics().density;
+        if (wakeWindow) {
+            addWakeWindowOffset(context, chipGroup, density, wakeWindowOffsetText(context, alarm));
+        }
         if (alarm.exchangeStatus == Alarm.EXCHANGE_MOVED) {
             addStatusChip(context, chipGroup, density,
                 context.getString(R.string.mighty_exchange_status_moved),
@@ -192,6 +215,20 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             addChip(context, chipGroup, density, tag.name, bg, fg);
         }
         chipGroup.setVisibility(VISIBLE);
+    }
+
+    private void addWakeWindowOffset(Context context, ChipGroup chipGroup, float density, String text) {
+        final MaterialTextView offset = new MaterialTextView(context);
+        offset.setText(text);
+        offset.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, Color.BLACK));
+        offset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        offset.setIncludeFontPadding(false);
+        offset.setGravity(Gravity.CENTER_VERTICAL);
+        offset.setMinHeight((int) (22f * density));
+        offset.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        chipGroup.addView(offset, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private void addStatusChip(Context context, ChipGroup chipGroup, float density, String text,
@@ -292,6 +329,16 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
     private void bindClock(Alarm alarm, AlarmInstance alarmInstance) {
         mBinding.digitalClock.refreshFormat();
+        // While a wake window is open the list still shows the start time. The offset beside
+        // the clock says how much later it may ring; the deadline stays a sort key only.
+        if (alarm.pickupWaitEnabled
+            && alarmInstance != null
+            && alarmInstance.mId > 0
+            && alarmInstance.mAlarmState == AlarmInstance.PICKUP_WAIT_STATE) {
+            final Calendar start = alarmInstance.getAlarmTime();
+            mBinding.digitalClock.setTime(start.get(Calendar.HOUR_OF_DAY), start.get(Calendar.MINUTE));
+            return;
+        }
         // Show when the alarm will actually ring next (instance / snooze / interval drift),
         // not only the configured template hour:minute.
         final Calendar next = alarm.getSortableNextAlarmTime(alarmInstance, Calendar.getInstance());

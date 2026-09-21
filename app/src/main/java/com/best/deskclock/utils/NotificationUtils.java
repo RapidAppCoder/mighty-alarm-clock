@@ -49,6 +49,11 @@ public class NotificationUtils {
     public static final String ALARM_UPCOMING_NOTIFICATION_CHANNEL_ID = "alarmUpcomingNotification_v2";
 
     /**
+     * Silent channel for alarms that are waiting inside a wake window.
+     */
+    public static final String ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID = "alarmWakeWindowNotification";
+
+    /**
      * Notification channel containing all snooze notifications.
      */
     public static final String ALARM_SNOOZE_NOTIFICATION_CHANNEL_ID = "alarmSnoozingNotification_v2";
@@ -103,6 +108,10 @@ public class NotificationUtils {
 
         CHANNEL_PROPS.put(ALARM_UPCOMING_NOTIFICATION_CHANNEL_ID, new int[]{
             R.string.alarm_upcoming_channel, IMPORTANCE_DEFAULT, LOCKSCREEN_PUBLIC | HIDE_BADGE
+        });
+
+        CHANNEL_PROPS.put(ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID, new int[]{
+            R.string.mighty_wake_window_channel, IMPORTANCE_LOW, LOCKSCREEN_PUBLIC | HIDE_BADGE
         });
 
         CHANNEL_PROPS.put(FIRING_NOTIFICATION_CHANNEL_ID, new int[]{

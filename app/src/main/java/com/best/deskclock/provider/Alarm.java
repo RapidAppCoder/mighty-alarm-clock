@@ -165,7 +165,9 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         REPEAT_INTERVAL_MINUTES,
         REPEAT_MAX_COUNT,
         INTERVAL_FIRE_COUNT,
-        EXCHANGE_STATUS
+        EXCHANGE_STATUS,
+        PICKUP_WAIT_ENABLED,
+        PICKUP_WAIT_MINUTES
     };
     private static final String[] QUERY_ALARMS_WITH_INSTANCES_COLUMNS = {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + _ID,
@@ -206,6 +208,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + REPEAT_MAX_COUNT,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + INTERVAL_FIRE_COUNT,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + EXCHANGE_STATUS,
+        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + PICKUP_WAIT_ENABLED,
+        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + PICKUP_WAIT_MINUTES,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.ALARM_STATE,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns._ID,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.YEAR,
@@ -268,28 +272,39 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     private static final int REPEAT_MAX_COUNT_INDEX = 35;
     private static final int INTERVAL_FIRE_COUNT_INDEX = 36;
     private static final int EXCHANGE_STATUS_INDEX = 37;
+    private static final int PICKUP_WAIT_ENABLED_INDEX = 38;
+    private static final int PICKUP_WAIT_MINUTES_INDEX = 39;
 
-    public static final int INSTANCE_STATE_INDEX = 38;
-    public static final int INSTANCE_ID_INDEX = 39;
-    public static final int INSTANCE_YEAR_INDEX = 40;
-    public static final int INSTANCE_MONTH_INDEX = 41;
-    public static final int INSTANCE_DAY_INDEX = 42;
-    public static final int INSTANCE_HOUR_INDEX = 43;
-    public static final int INSTANCE_MINUTE_INDEX = 44;
-    public static final int INSTANCE_LABEL_INDEX = 45;
-    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 46;
-    public static final int INSTANCE_VIBRATE_INDEX = 47;
-    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 48;
-    public static final int INSTANCE_FLASH_INDEX = 49;
-    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 50;
-    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 51;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 52;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 53;
-    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 54;
-    public static final int INSTANCE_ALARM_VOLUME_INDEX = 55;
-    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 56;
+    public static final int INSTANCE_STATE_INDEX = 40;
+    public static final int INSTANCE_ID_INDEX = 41;
+    public static final int INSTANCE_YEAR_INDEX = 42;
+    public static final int INSTANCE_MONTH_INDEX = 43;
+    public static final int INSTANCE_DAY_INDEX = 44;
+    public static final int INSTANCE_HOUR_INDEX = 45;
+    public static final int INSTANCE_MINUTE_INDEX = 46;
+    public static final int INSTANCE_LABEL_INDEX = 47;
+    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 48;
+    public static final int INSTANCE_VIBRATE_INDEX = 49;
+    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 50;
+    public static final int INSTANCE_FLASH_INDEX = 51;
+    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 52;
+    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 53;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 54;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 55;
+    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 56;
+    public static final int INSTANCE_ALARM_VOLUME_INDEX = 57;
+    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 58;
 
-    private static final int COLUMN_COUNT = EXCHANGE_STATUS_INDEX + 1;
+    private static final int COLUMN_COUNT = PICKUP_WAIT_MINUTES_INDEX + 1;
+
+    /** Shortest wake window, in minutes. */
+    public static final int PICKUP_WAIT_MINUTES_MIN = 15;
+
+    /** Longest wake window, in minutes. */
+    public static final int PICKUP_WAIT_MINUTES_MAX = 480;
+
+    /** Default wake window: two hours after the scheduled time. */
+    public static final int PICKUP_WAIT_MINUTES_DEFAULT = 120;
     private static final int ALARM_JOIN_INSTANCE_COLUMN_COUNT = INSTANCE_SNOOZE_COUNT_INDEX + 1;
     // Public fields
     public long id;
@@ -331,6 +346,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     public int repeatMaxCount;
     public int intervalFireCount;
     public int exchangeStatus;
+    public boolean pickupWaitEnabled;
+    public int pickupWaitMinutes;
     public int instanceState;
 
     // Creates a default alarm at the current time.
@@ -381,6 +398,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
+        this.pickupWaitEnabled = false;
+        this.pickupWaitMinutes = PICKUP_WAIT_MINUTES_DEFAULT;
     }
 
     // Used to back up/restore the alarm
@@ -430,6 +449,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
+        this.pickupWaitEnabled = false;
+        this.pickupWaitMinutes = PICKUP_WAIT_MINUTES_DEFAULT;
     }
 
     // Used to create a clone of the given alarm
@@ -473,6 +494,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.repeatMaxCount = original.repeatMaxCount;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
+        this.pickupWaitEnabled = original.pickupWaitEnabled;
+        this.pickupWaitMinutes = original.pickupWaitMinutes;
         final long now = System.currentTimeMillis();
         this.createdAt = now;
         this.updatedAt = now;
@@ -516,6 +539,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         repeatMaxCount = c.getInt(REPEAT_MAX_COUNT_INDEX);
         intervalFireCount = c.getInt(INTERVAL_FIRE_COUNT_INDEX);
         exchangeStatus = c.getInt(EXCHANGE_STATUS_INDEX);
+        pickupWaitEnabled = c.getInt(PICKUP_WAIT_ENABLED_INDEX) == 1;
+        pickupWaitMinutes = clampPickupWaitMinutes(c.getInt(PICKUP_WAIT_MINUTES_INDEX));
 
         if (c.getColumnCount() == ALARM_JOIN_INSTANCE_COLUMN_COUNT) {
             instanceState = c.getInt(INSTANCE_STATE_INDEX);
@@ -571,6 +596,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         repeatMaxCount = p.readInt();
         intervalFireCount = p.readInt();
         exchangeStatus = p.readInt();
+        pickupWaitEnabled = p.readInt() == 1;
+        pickupWaitMinutes = clampPickupWaitMinutes(p.readInt());
     }
 
     public ContentValues createContentValues() {
@@ -615,6 +642,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         values.put(REPEAT_MAX_COUNT, repeatMaxCount);
         values.put(INTERVAL_FIRE_COUNT, intervalFireCount);
         values.put(EXCHANGE_STATUS, exchangeStatus);
+        values.put(PICKUP_WAIT_ENABLED, pickupWaitEnabled ? 1 : 0);
+        values.put(PICKUP_WAIT_MINUTES, clampPickupWaitMinutes(pickupWaitMinutes));
 
         if (alert == null) {
             // We want to put null, so default alarm changes
@@ -665,6 +694,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         p.writeInt(repeatMaxCount);
         p.writeInt(intervalFireCount);
         p.writeInt(exchangeStatus);
+        p.writeInt(pickupWaitEnabled ? 1 : 0);
+        p.writeInt(pickupWaitMinutes);
     }
 
     public int describeContents() {
@@ -973,6 +1004,30 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             || !Objects.equals(wifiAction, other.wifiAction);
     }
 
+    /**
+     * @return {@code true} if the wake window was toggled or its length changed.
+     * Such a change rebuilds the scheduled instance, because the ring time is no longer
+     * the template time alone.
+     */
+    public boolean hasPickupWaitChanged(Alarm other) {
+        if (other == null) {
+            return false;
+        }
+        return pickupWaitEnabled != other.pickupWaitEnabled
+            || pickupWaitMinutes != other.pickupWaitMinutes;
+    }
+
+    /**
+     * Keeps a wake-window length inside {@link #PICKUP_WAIT_MINUTES_MIN} and
+     * {@link #PICKUP_WAIT_MINUTES_MAX}. Anything else falls back to the two-hour default.
+     */
+    public static int clampPickupWaitMinutes(int minutes) {
+        if (minutes < PICKUP_WAIT_MINUTES_MIN || minutes > PICKUP_WAIT_MINUTES_MAX) {
+            return PICKUP_WAIT_MINUTES_DEFAULT;
+        }
+        return minutes;
+    }
+
     public boolean isTomorrow(Calendar now) {
         if (instanceState == AlarmInstance.SNOOZE_STATE) {
             return false;
@@ -1083,6 +1138,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         result.mMissedAlarmRepeatLimit = missedAlarmRepeatLimit;
         result.mCrescendoDuration = crescendoDuration;
         result.mAlarmVolume = alarmVolume;
+        result.mPickupWaitEnabled = pickupWaitEnabled;
+        result.mPickupWaitMinutes = clampPickupWaitMinutes(pickupWaitMinutes);
         return result;
     }
 
@@ -1272,6 +1329,11 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         // exists — ignore those (id <= 0) and terminal states.
         if (instance != null && instance.mId > 0) {
             final int state = instance.mAlarmState;
+            if (state == AlarmInstance.PICKUP_WAIT_STATE) {
+                final Calendar deadline = instance.getAlarmTime();
+                deadline.add(Calendar.MINUTE, clampPickupWaitMinutes(pickupWaitMinutes));
+                return deadline;
+            }
             final boolean upcomingState =
                 state == AlarmInstance.SILENT_STATE
                     || state == AlarmInstance.NOTIFICATION_STATE
@@ -1386,6 +1448,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             ", repeatMaxCount=" + repeatMaxCount +
             ", intervalFireCount=" + intervalFireCount +
             ", exchangeStatus=" + exchangeStatus +
+            ", pickupWaitEnabled=" + pickupWaitEnabled +
+            ", pickupWaitMinutes=" + pickupWaitMinutes +
             '}';
     }
 

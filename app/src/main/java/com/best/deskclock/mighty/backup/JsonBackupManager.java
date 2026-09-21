@@ -186,6 +186,8 @@ public final class JsonBackupManager {
             a.put("repeatIntervalMinutes", alarm.repeatIntervalMinutes);
             a.put("repeatMaxCount", alarm.repeatMaxCount);
             a.put("intervalFireCount", alarm.intervalFireCount);
+            a.put("pickupWaitEnabled", alarm.pickupWaitEnabled);
+            a.put("pickupWaitMinutes", alarm.pickupWaitMinutes);
             a.put("createdAt", alarm.createdAt);
             a.put("updatedAt", alarm.updatedAt);
             alarmsArray.put(a);

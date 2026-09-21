@@ -160,6 +160,16 @@ public final class SampleAlarmsSeeder {
             futureInterval.intervalFireCount = 0;
             futureInterval.addAlarm(cr);
 
+            // Non-time-critical reminder: rings on pickup, at the latest two hours later.
+            final Alarm wakeWindow = new Alarm(now.get(Calendar.YEAR), now.get(Calendar.MONTH),
+                now.get(Calendar.DAY_OF_MONTH), 17, 0);
+            wakeWindow.enabled = false;
+            wakeWindow.label = context.getString(R.string.mighty_sample_alarm_wake_window);
+            wakeWindow.daysOfWeek = Weekdays.fromBits(0x7F);
+            wakeWindow.pickupWaitEnabled = true;
+            wakeWindow.pickupWaitMinutes = Alarm.PICKUP_WAIT_MINUTES_DEFAULT;
+            wakeWindow.addAlarm(cr);
+
             prefs.edit().putBoolean(KEY_SAMPLE_ALARMS_SEEDED, true).apply();
             LogUtils.i("Seeded sample Mighty alarms and tags");
         } catch (Exception e) {

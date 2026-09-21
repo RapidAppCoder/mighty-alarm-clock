@@ -160,6 +160,8 @@ public final class AlarmUpdateHandler {
                     newInstance.mMissedAlarmRepeatLimit = alarm.missedAlarmRepeatLimit;
                     newInstance.mCrescendoDuration = alarm.crescendoDuration;
                     newInstance.mAlarmVolume = alarm.alarmVolume;
+                    newInstance.mPickupWaitEnabled = alarm.pickupWaitEnabled;
+                    newInstance.mPickupWaitMinutes = alarm.pickupWaitMinutes;
 
                     // If the alarm is in Missed state, mark it as Dismissed and clear its notification.
                     if (newInstance.mAlarmState == AlarmInstance.MISSED_STATE) {

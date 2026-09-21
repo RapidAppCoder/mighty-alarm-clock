@@ -13,6 +13,7 @@ import static com.best.deskclock.alarms.alarmselection.AlarmSelectionActivity.AC
 import static com.best.deskclock.alarms.alarmselection.AlarmSelectionActivity.EXTRA_ACTION;
 import static com.best.deskclock.alarms.alarmselection.AlarmSelectionActivity.EXTRA_ALARMS;
 import static com.best.deskclock.provider.AlarmInstance.FIRED_STATE;
+import static com.best.deskclock.provider.AlarmInstance.PICKUP_WAIT_STATE;
 import static com.best.deskclock.provider.AlarmInstance.SNOOZE_STATE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_TAB_TO_DISPLAY_INTEGER;
 import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_TAB_ALARM;
@@ -227,7 +228,8 @@ public class HandleApiCalls extends Activity {
                 // remove Alarms in MISSED, DISMISSED, and PRE-DISMISSED states
                 for (Iterator<Alarm> i = alarms.iterator(); i.hasNext(); ) {
                     final AlarmInstance instance = AlarmInstance.getNextUpcomingInstanceByAlarmId(cr, i.next().id);
-                    if (instance == null || instance.mAlarmState > FIRED_STATE) {
+                    if (instance == null
+                        || (instance.mAlarmState > FIRED_STATE && instance.mAlarmState != PICKUP_WAIT_STATE)) {
                         i.remove();
                     }
                 }

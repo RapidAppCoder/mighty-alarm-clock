@@ -232,6 +232,7 @@
     <string name="alarm_missed_channel">Entgangene Wecker</string>
     <string name="alarm_snooze_channel">Schlummernde Wecker</string>
     <string name="alarm_upcoming_channel">Anstehende Wecker</string>
+    <string name="mighty_wake_window_channel">Weckfenster</string>
     <string name="stopwatch_channel">Stoppuhr</string>
     <string name="timer_channel">Timer</string>
     <string name="selected">Ausgewählt</string>
@@ -851,6 +852,24 @@
     <string name="mighty_backup_interval_24h">Alle 24 Stunden</string>
     <string name="mighty_backup_interval_48h">Alle 48 Stunden</string>
 
+    <string name="mighty_wake_window_title">Weckfenster</string>
+    <string name="mighty_wake_window_summary">Klingelt bei Bewegung oder Benutzung, spätestens am Ende des Fensters.</string>
+    <string name="mighty_wake_window_enabled_title">Weckfenster</string>
+    <string name="mighty_wake_window_latest_after">Spätestens nach</string>
+    <string name="mighty_wake_window_until">Weckfenster bis %1$s</string>
+    <string name="mighty_wake_window_offset_hours">+%1$dh</string>
+    <string name="mighty_wake_window_offset_minutes">+%1$dmin</string>
+    <string name="mighty_wake_window_list_description">Weckfenster %1$s. Klingelt bei Bewegung oder Benutzung, spätestens am Ende des Fensters.</string>
+    <string name="mighty_wake_window_notification_title">Weckfenster</string>
+    <plurals name="mighty_wake_window_count">
+        <item quantity="one">1 Weckfenster</item>
+        <item quantity="other">%d Weckfenster</item>
+    </plurals>
+    <string name="mighty_event_log_type_wake_window">Weckfenster</string>
+    <string name="mighty_wake_window_trigger_motion">Ausgelöst durch Bewegung</string>
+    <string name="mighty_wake_window_trigger_use">Ausgelöst durch Benutzung</string>
+    <string name="mighty_wake_window_trigger_deadline">Ausgelöst am Ende des Fensters</string>
+
     <string name="mighty_snooze_extend_title">Schlummer-Verlängerung</string>
     <string name="mighty_snooze_extend_enabled_title">Schlummer jedes Mal verlängern</string>
     <string name="mighty_snooze_extend_minutes_label">Verlängern um</string>
@@ -907,4 +926,5 @@
     <string name="mighty_sample_alarm_snooze_extend">Schlummer verlängern (Beispiel)</string>
     <string name="mighty_sample_alarm_interval">Intervall alle 30 Min, max. 3× (Beispiel)</string>
     <string name="mighty_sample_alarm_future_interval">TÜV-Erinnerung (Beispiel)</string>
+    <string name="mighty_sample_alarm_wake_window">Weckfenster +2h (Beispiel)</string>
 </resources>

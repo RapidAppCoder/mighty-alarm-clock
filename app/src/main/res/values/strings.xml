@@ -1323,6 +1323,7 @@
     <string name="alarm_missed_channel">Missed alarms</string>
     <string name="alarm_snooze_channel">Snoozed alarms</string>
     <string name="alarm_upcoming_channel">Upcoming alarms</string>
+    <string name="mighty_wake_window_channel">Wake window</string>
     <string name="stopwatch_channel">Stopwatch</string>
     <string name="timer_channel">Timer</string>
     <string name="timer_missed_channel">Missed timers</string>
@@ -1678,6 +1679,24 @@
     <string name="mighty_backup_interval_48h">Every 48 hours</string>
 
     <!-- Alarm edit bottom sheet: snooze extension section -->
+    <string name="mighty_wake_window_title">Wake window</string>
+    <string name="mighty_wake_window_summary">Rings when the phone is moved or used, and at the latest when the window ends.</string>
+    <string name="mighty_wake_window_enabled_title">Wake window</string>
+    <string name="mighty_wake_window_latest_after">At the latest after</string>
+    <string name="mighty_wake_window_until">Wake window until %1$s</string>
+    <string name="mighty_wake_window_offset_hours">+%1$dh</string>
+    <string name="mighty_wake_window_offset_minutes">+%1$dmin</string>
+    <string name="mighty_wake_window_list_description">Wake window %1$s. Rings when the phone is moved or used, and at the latest when the window ends.</string>
+    <string name="mighty_wake_window_notification_title">Wake window</string>
+    <plurals name="mighty_wake_window_count">
+        <item quantity="one">1 wake window</item>
+        <item quantity="other">%d wake windows</item>
+    </plurals>
+    <string name="mighty_event_log_type_wake_window">Wake window</string>
+    <string name="mighty_wake_window_trigger_motion">Triggered by movement</string>
+    <string name="mighty_wake_window_trigger_use">Triggered by use</string>
+    <string name="mighty_wake_window_trigger_deadline">Triggered at the end of the window</string>
+
     <string name="mighty_snooze_extend_title">Snooze extension</string>
     <string name="mighty_snooze_extend_enabled_title">Extend snooze each time</string>
     <string name="mighty_snooze_extend_minutes_label">Extend by</string>
@@ -1748,5 +1767,6 @@
     <string name="mighty_sample_alarm_snooze_extend">Snooze extension (sample)</string>
     <string name="mighty_sample_alarm_interval">Every 30 min, max 3× (sample)</string>
     <string name="mighty_sample_alarm_future_interval">Vehicle inspection reminder (sample)</string>
+    <string name="mighty_sample_alarm_wake_window">Wake window +2h (sample)</string>
 
 </resources>

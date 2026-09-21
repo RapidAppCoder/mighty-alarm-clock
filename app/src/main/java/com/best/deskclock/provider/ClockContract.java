@@ -136,6 +136,19 @@ public final class ClockContract {
          * <p>Type: LONG</p>
          */
         String PAUSE_END_DATE = "pauseEndDate";
+
+        /**
+         * True if ringing waits until the phone is moved or used, from the scheduled time
+         * until {@link #PICKUP_WAIT_MINUTES} later.
+         * <p>Type: BOOLEAN</p>
+         */
+        String PICKUP_WAIT_ENABLED = "pickup_wait_enabled";
+
+        /**
+         * Minutes after the scheduled time at which the alarm rings even if the phone stayed still.
+         * <p>Type: INTEGER</p>
+         */
+        String PICKUP_WAIT_MINUTES = "pickup_wait_minutes";
     }
 
     /**
@@ -403,6 +416,18 @@ public final class ClockContract {
          * Alarm state when alarm has been dismissed before its intended firing time.
          */
         int PREDISMISSED_STATE = 6;
+
+        /**
+         * Alarm state while a wake window is open: stay quiet until the phone is moved or
+         * used, and ring at the deadline regardless.
+         * <p>
+         * Can transitions to:
+         * FIRED_STATE
+         * PREDISMISSED_STATE
+         * DISMISSED_STATE
+         * MISSED_STATE
+         */
+        int PICKUP_WAIT_STATE = 7;
 
         /**
          * Alarm year.

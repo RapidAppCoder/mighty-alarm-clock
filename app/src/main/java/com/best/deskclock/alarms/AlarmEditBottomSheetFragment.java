@@ -893,10 +893,62 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.mightyFeaturesContainer.removeAllViews();
 
         bindTagsSection();
+        bindWakeWindowSection();
         bindIntervalRepeatSection();
         bindSnoozeExtendSection();
         bindWifiRuleSection();
         bindExchangeSection();
+    }
+
+    private void bindWakeWindowSection() {
+        mBinding.mightyFeaturesContainer.addView(createSectionHeader(getString(R.string.mighty_wake_window_title)));
+
+        final TextView summary = new TextView(requireContext());
+        summary.setText(getString(R.string.mighty_wake_window_summary));
+        summary.setTypeface(mGeneralTypeface);
+        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        final int paddingH = (int) dpToPx(10, mDisplayMetrics);
+        final LinearLayout.LayoutParams summaryParams =
+            new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        summaryParams.setMargins(paddingH, 0, paddingH, (int) dpToPx(4, mDisplayMetrics));
+        summary.setLayoutParams(summaryParams);
+        mBinding.mightyFeaturesContainer.addView(summary);
+
+        final LinearLayout controlsContainer = new LinearLayout(requireContext());
+        controlsContainer.setOrientation(LinearLayout.VERTICAL);
+        controlsContainer.setVisibility(mAlarm.pickupWaitEnabled ? VISIBLE : GONE);
+
+        final int initialMinutes = Alarm.clampPickupWaitMinutes(mAlarm.pickupWaitMinutes);
+        mAlarm.pickupWaitMinutes = initialMinutes;
+        final LinearLayout minutesRow = createStepperRow(
+            getString(R.string.mighty_wake_window_latest_after),
+            initialMinutes,
+            Alarm.PICKUP_WAIT_MINUTES_MIN,
+            Alarm.PICKUP_WAIT_MINUTES_MAX,
+            15,
+            this::formatWakeWindowLength,
+            value -> mAlarm.pickupWaitMinutes = value);
+        controlsContainer.addView(minutesRow);
+
+        final MaterialSwitch enabledSwitch = createSwitchRow(
+            getString(R.string.mighty_wake_window_enabled_title),
+            mAlarm.pickupWaitEnabled,
+            (buttonView, isChecked) -> {
+                mAlarm.pickupWaitEnabled = isChecked;
+                controlsContainer.setVisibility(isChecked ? VISIBLE : GONE);
+                Utils.performHapticFeedback(buttonView, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            });
+
+        mBinding.mightyFeaturesContainer.addView(enabledSwitch);
+        mBinding.mightyFeaturesContainer.addView(controlsContainer);
+    }
+
+    private String formatWakeWindowLength(int minutes) {
+        if (minutes % 60 == 0) {
+            final int hours = minutes / 60;
+            return getResources().getQuantityString(R.plurals.hours, hours, hours);
+        }
+        return getResources().getQuantityString(R.plurals.minutes, minutes, minutes);
     }
 
     private void bindIntervalRepeatSection() {
@@ -1858,9 +1910,10 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         boolean timeChanged = mAlarm.hasTimeChanged(mOriginalAlarm);
         boolean minorFieldsChanged = mAlarm.hasMinorFieldsChanged(mOriginalAlarm);
+        boolean pickupWaitChanged = mAlarm.hasPickupWaitChanged(mOriginalAlarm);
         boolean isNewAlarmCreated = mIsNewAlarm && mAlarm.enabled;
 
-        if (!timeChanged && !minorFieldsChanged) {
+        if (!timeChanged && !minorFieldsChanged && !pickupWaitChanged) {
             if (isNewAlarmCreated) {
                 mAlarmUpdateHandler.asyncUpdateAlarm(mAlarm, true, false);
                 LastCreatedAlarmDefaults.save(mPrefs, mAlarm);
@@ -1869,7 +1922,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         }
 
         boolean updateWidgets = !Objects.equals(mAlarm.label, mOriginalAlarm.label);
-        boolean minorUpdate = !timeChanged;
+        boolean minorUpdate = !timeChanged && !pickupWaitChanged;
         boolean popToast = timeChanged || isNewAlarmCreated;
 
         if (timeChanged) {

@@ -33,6 +33,8 @@ public final class LastCreatedAlarmDefaults {
     private static final String KEY_SNOOZE_EXTEND_MAX = PREFS_PREFIX + "snooze_extend_max";
     private static final String KEY_REPEAT_INTERVAL = PREFS_PREFIX + "repeat_interval";
     private static final String KEY_REPEAT_MAX = PREFS_PREFIX + "repeat_max";
+    private static final String KEY_PICKUP_WAIT_ENABLED = PREFS_PREFIX + "pickup_wait_enabled";
+    private static final String KEY_PICKUP_WAIT_MINUTES = PREFS_PREFIX + "pickup_wait_minutes";
 
     private LastCreatedAlarmDefaults() {
     }
@@ -60,7 +62,9 @@ public final class LastCreatedAlarmDefaults {
             .putInt(KEY_SNOOZE_EXTEND_MINUTES, alarm.snoozeExtendMinutes)
             .putInt(KEY_SNOOZE_EXTEND_MAX, alarm.snoozeExtendMaxMinutes)
             .putInt(KEY_REPEAT_INTERVAL, alarm.repeatIntervalMinutes)
-            .putInt(KEY_REPEAT_MAX, alarm.repeatMaxCount);
+            .putInt(KEY_REPEAT_MAX, alarm.repeatMaxCount)
+            .putBoolean(KEY_PICKUP_WAIT_ENABLED, alarm.pickupWaitEnabled)
+            .putInt(KEY_PICKUP_WAIT_MINUTES, alarm.pickupWaitMinutes);
 
         if (alarm.alert == null) {
             editor.putString(KEY_ALERT, null);
@@ -93,6 +97,9 @@ public final class LastCreatedAlarmDefaults {
         alarm.snoozeExtendMaxMinutes = prefs.getInt(KEY_SNOOZE_EXTEND_MAX, alarm.snoozeExtendMaxMinutes);
         alarm.repeatIntervalMinutes = prefs.getInt(KEY_REPEAT_INTERVAL, alarm.repeatIntervalMinutes);
         alarm.repeatMaxCount = prefs.getInt(KEY_REPEAT_MAX, alarm.repeatMaxCount);
+        alarm.pickupWaitEnabled = prefs.getBoolean(KEY_PICKUP_WAIT_ENABLED, alarm.pickupWaitEnabled);
+        alarm.pickupWaitMinutes = Alarm.clampPickupWaitMinutes(
+            prefs.getInt(KEY_PICKUP_WAIT_MINUTES, alarm.pickupWaitMinutes));
 
         final String alert = prefs.getString(KEY_ALERT, null);
         alarm.alert = parseAlert(alert);

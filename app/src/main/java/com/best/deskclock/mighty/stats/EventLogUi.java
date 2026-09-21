@@ -300,6 +300,7 @@ public final class EventLogUi {
             case EventLogStore.EVENT_ALARM_UPDATED -> R.string.mighty_event_log_type_updated;
             case EventLogStore.EVENT_STOPWATCH_STOPPED -> R.string.mighty_event_log_stopwatch_stopped;
             case EventLogStore.EVENT_WIFI_RULE_APPLIED -> R.string.mighty_event_log_type_wifi_rule;
+            case EventLogStore.EVENT_WAKE_WINDOW -> R.string.mighty_event_log_type_wake_window;
             case EventLogStore.EVENT_ALARM_MOVED_TO_EXCHANGE -> R.string.mighty_event_log_type_moved_exchange;
             case EventLogStore.EVENT_ALARM_ACCEPTED_FROM_EXCHANGE -> R.string.mighty_event_log_type_accepted_exchange;
             case EventLogStore.EVENT_ALARM_IMPORTED_FROM_EXCHANGE -> R.string.mighty_event_log_type_imported_exchange;

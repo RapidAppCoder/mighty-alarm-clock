@@ -31,7 +31,7 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
     static final String ALARM_TAGS_TABLE_NAME = "alarm_tags";
     static final String EVENT_LOG_TABLE_NAME = "event_log";
 
-    private static final int DATABASE_VERSION = 29;
+    private static final int DATABASE_VERSION = 30;
     private static final int MINIMUM_SUPPORTED_VERSION = 15;
 
     public ClockDatabaseHelper(Context context) {
@@ -84,7 +84,10 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
             ClockContract.AlarmsColumns.REPEAT_INTERVAL_MINUTES + " INTEGER NOT NULL DEFAULT 0, " +
             ClockContract.AlarmsColumns.REPEAT_MAX_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
             ClockContract.AlarmsColumns.INTERVAL_FIRE_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
-            ClockContract.AlarmsColumns.EXCHANGE_STATUS + " INTEGER NOT NULL DEFAULT 0);");
+            ClockContract.AlarmsColumns.EXCHANGE_STATUS + " INTEGER NOT NULL DEFAULT 0, " +
+            ClockContract.AlarmsColumns.PICKUP_WAIT_ENABLED + " INTEGER NOT NULL DEFAULT 0, " +
+            ClockContract.AlarmsColumns.PICKUP_WAIT_MINUTES + " INTEGER NOT NULL DEFAULT "
+                + Alarm.PICKUP_WAIT_MINUTES_DEFAULT + ");");
 
         LogUtils.i("Alarms Table created");
     }
@@ -111,6 +114,9 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
             ClockContract.InstancesColumns.CRESCENDO_DURATION + " INTEGER NOT NULL, " +
             ClockContract.InstancesColumns.ALARM_VOLUME + " INTEGER NOT NULL, " +
             ClockContract.InstancesColumns.SNOOZE_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
+            ClockContract.InstancesColumns.PICKUP_WAIT_ENABLED + " INTEGER NOT NULL DEFAULT 0, " +
+            ClockContract.InstancesColumns.PICKUP_WAIT_MINUTES + " INTEGER NOT NULL DEFAULT "
+                + Alarm.PICKUP_WAIT_MINUTES_DEFAULT + ", " +
             ClockContract.InstancesColumns.ALARM_ID + " INTEGER REFERENCES " +
             ALARMS_TABLE_NAME + "(" + ClockContract.AlarmsColumns._ID + ") " +
             "ON UPDATE CASCADE ON DELETE CASCADE);");
@@ -437,6 +443,22 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
                 + " ADD COLUMN " + ClockContract.AlarmsColumns.EXCHANGE_STATUS
                 + " INTEGER NOT NULL DEFAULT 0;");
             LogUtils.i("Added exchange_status column for version 29 upgrade.");
+        }
+
+        if (oldVersion < 30) {
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME
+                + " ADD COLUMN " + ClockContract.AlarmsColumns.PICKUP_WAIT_ENABLED
+                + " INTEGER NOT NULL DEFAULT 0;");
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME
+                + " ADD COLUMN " + ClockContract.AlarmsColumns.PICKUP_WAIT_MINUTES
+                + " INTEGER NOT NULL DEFAULT " + Alarm.PICKUP_WAIT_MINUTES_DEFAULT + ";");
+            db.execSQL("ALTER TABLE " + INSTANCES_TABLE_NAME
+                + " ADD COLUMN " + ClockContract.InstancesColumns.PICKUP_WAIT_ENABLED
+                + " INTEGER NOT NULL DEFAULT 0;");
+            db.execSQL("ALTER TABLE " + INSTANCES_TABLE_NAME
+                + " ADD COLUMN " + ClockContract.InstancesColumns.PICKUP_WAIT_MINUTES
+                + " INTEGER NOT NULL DEFAULT " + Alarm.PICKUP_WAIT_MINUTES_DEFAULT + ";");
+            LogUtils.i("Added wake-window columns for version 30 upgrade.");
         }
     }
 

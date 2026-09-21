@@ -188,12 +188,13 @@ public final class AlarmStateManager extends BroadcastReceiver {
      */
     public static AlarmInstance getNextFiringAlarm(Context context) {
         final ContentResolver cr = context.getContentResolver();
-        final String activeAlarmQuery = AlarmInstance.ALARM_STATE + "<" + AlarmInstance.FIRED_STATE;
+        final String activeAlarmQuery = AlarmInstance.ALARM_STATE + "<" + AlarmInstance.FIRED_STATE
+            + " OR " + AlarmInstance.ALARM_STATE + "=" + AlarmInstance.PICKUP_WAIT_STATE;
         final List<AlarmInstance> alarmInstances = AlarmInstance.getInstances(cr, activeAlarmQuery);
 
         AlarmInstance nextAlarm = null;
         for (AlarmInstance instance : alarmInstances) {
-            if (nextAlarm == null || instance.getAlarmTime().before(nextAlarm.getAlarmTime())) {
+            if (nextAlarm == null || instance.getNextRingTime().before(nextAlarm.getNextRingTime())) {
                 nextAlarm = instance;
             }
         }
@@ -215,7 +216,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         if (nextAlarm != null) {
             LogUtils.i("Setting upcoming AlarmClockInfo for alarm: " + nextAlarm.mId);
-            long alarmTime = nextAlarm.getAlarmTime().getTimeInMillis();
+            long alarmTime = nextAlarm.getNextRingTime().getTimeInMillis();
 
             // Create an intent that can be used to show or edit details of the next alarm.
             PendingIntent viewIntent = PendingIntent.getActivity(context, nextAlarm.hashCode(),
@@ -365,6 +366,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         // Setup instance notification and scheduling timers
         AlarmNotifications.clearNotification(context, instance);
         scheduleInstanceStateChange(context, instance.getNotificationTime(context), instance, AlarmInstance.NOTIFICATION_STATE);
+        PickupWaitService.sync(context);
     }
 
     /**
@@ -385,7 +387,54 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Setup instance notification and scheduling timers
         AlarmNotifications.showUpcomingNotification(context, instance);
-        scheduleInstanceStateChange(context, instance.getAlarmTime(), instance, AlarmInstance.FIRED_STATE);
+        final int nextState = instance.mPickupWaitEnabled
+            ? AlarmInstance.PICKUP_WAIT_STATE
+            : AlarmInstance.FIRED_STATE;
+        scheduleInstanceStateChange(context, instance.getAlarmTime(), instance, nextState);
+        PickupWaitService.sync(context);
+    }
+
+    /**
+     * @return {@code true} when a wake-window alarm is inside its quiet interval.
+     * Snoozed instances ring on the snooze timer and do not re-enter the window.
+     */
+    private static boolean shouldHoldForPickup(AlarmInstance instance, Calendar now, Calendar alarmTime) {
+        if (!instance.mPickupWaitEnabled || instance.mAlarmState == AlarmInstance.SNOOZE_STATE) {
+            return false;
+        }
+        if (now.before(alarmTime)) {
+            return false;
+        }
+        return now.before(instance.getPickupDeadline());
+    }
+
+    /**
+     * @return {@code true} when a wake-window alarm has reached or passed its hard deadline.
+     */
+    private static boolean isPastPickupDeadline(AlarmInstance instance, Calendar now) {
+        if (!instance.mPickupWaitEnabled || instance.mAlarmState == AlarmInstance.SNOOZE_STATE) {
+            return false;
+        }
+        return !now.before(instance.getPickupDeadline());
+    }
+
+    /**
+     * Opens the wake window: stay quiet until the phone is moved or used, and schedule a
+     * hard ring at the deadline.
+     *
+     * @param context  application context
+     * @param instance to set state to
+     */
+    public static void setPickupWaitState(Context context, AlarmInstance instance) {
+        LogUtils.i("Setting wake-window state to instance " + instance.mId);
+
+        final ContentResolver contentResolver = context.getContentResolver();
+        instance.mAlarmState = AlarmInstance.PICKUP_WAIT_STATE;
+        instance.updateInstance(contentResolver);
+
+        scheduleInstanceStateChange(context, instance.getPickupDeadline(), instance, AlarmInstance.FIRED_STATE);
+        PickupWaitService.start(context);
+        updateNextAlarm(context);
     }
 
     /**
@@ -398,6 +447,11 @@ public final class AlarmStateManager extends BroadcastReceiver {
      */
     public static void setFiredState(Context context, AlarmInstance instance) {
         LogUtils.i("Setting fire state to instance " + instance.mId);
+
+        final boolean fromWakeWindow = instance.mAlarmState == AlarmInstance.PICKUP_WAIT_STATE;
+        final String wakeWindowReason = fromWakeWindow
+            ? PickupWaitService.consumeReason(instance.mId)
+            : null;
 
         // Update alarm state in db
         ContentResolver contentResolver = context.getContentResolver();
@@ -429,6 +483,18 @@ public final class AlarmStateManager extends BroadcastReceiver {
         }
 
         Events.sendAlarmEvent(R.string.action_fire, 0);
+        if (fromWakeWindow) {
+            final String reason = wakeWindowReason == null
+                ? PickupWaitService.REASON_DEADLINE
+                : wakeWindowReason;
+            final int detailRes = switch (reason) {
+                case PickupWaitService.REASON_MOTION -> R.string.mighty_wake_window_trigger_motion;
+                case PickupWaitService.REASON_USE -> R.string.mighty_wake_window_trigger_use;
+                default -> R.string.mighty_wake_window_trigger_deadline;
+            };
+            EventLogStore.logEvent(contentResolver, EventLogStore.EVENT_WAKE_WINDOW,
+                alarm != null ? alarm.stableUuid : null, instance.mLabel, context.getString(detailRes));
+        }
 
         Calendar timeout = instance.getTimeout(context);
         if (timeout != null) {
@@ -437,6 +503,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Instance not valid anymore, so find next alarm that will fire and notify system
         updateNextAlarm(context);
+        PickupWaitService.sync(context);
     }
 
     /**
@@ -540,6 +607,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Instance time changed, so find next alarm that will fire and notify system
         updateNextAlarm(context);
+        PickupWaitService.reevaluate(context);
     }
 
     /**
@@ -665,6 +733,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         cancelPowerOffAlarm(context, instance);
         // Instance is not valid anymore, so find next alarm that will fire and notify system
         updateNextAlarm(context);
+        PickupWaitService.sync(context);
     }
 
     /**
@@ -717,6 +786,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         cancelPowerOffAlarm(context, instance);
         updateNextAlarm(context);
+        PickupWaitService.reevaluate(context);
     }
 
     /**
@@ -786,6 +856,8 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Instance is not valid anymore, so find next alarm that will fire and notify system
         updateNextAlarm(context);
+        // The phone is in hand if this alarm was dismissed or snoozed from the alert.
+        PickupWaitService.reevaluate(context);
     }
 
     /**
@@ -821,6 +893,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Retire every scheduled occurrence; the parent stays disabled.
         deleteAllInstances(context, alarm.id);
+        PickupWaitService.reevaluate(context);
     }
 
     /**
@@ -845,6 +918,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         AlarmNotifications.clearNotification(context, instance);
         cancelScheduledInstanceStateChange(context, instance);
         setDismissState(context, instance);
+        PickupWaitService.sync(context);
     }
 
     /**
@@ -932,6 +1006,18 @@ public final class AlarmStateManager extends BroadcastReceiver {
         if (currentTime.after(missedTTL)) {
             // Alarm is so old, just dismiss it
             deleteInstanceAndUpdateParent(context, instance, false);
+        } else if (shouldHoldForPickup(instance, currentTime, alarmTime)) {
+            setPickupWaitState(context, instance);
+        } else if (isPastPickupDeadline(instance, currentTime)) {
+            // The wake window has closed. Ring if we are still inside the fire buffer,
+            // otherwise the alarm was missed while the device was off.
+            final Calendar deadlineBuffer = instance.getPickupDeadline();
+            deadlineBuffer.add(Calendar.SECOND, ALARM_FIRE_BUFFER);
+            if (currentTime.before(deadlineBuffer)) {
+                setFiredState(context, instance);
+            } else {
+                setMissedState(context, instance);
+            }
         } else if (currentTime.after(alarmTime)) {
             // There is a chance that the TIME_SET occurred right when the alarm should go off, so
             // we need to add a check to see if we should fire the alarm instead of marking it missed.
@@ -1039,6 +1125,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         switch (state) {
             case AlarmInstance.SILENT_STATE -> setSilentState(context, instance);
             case AlarmInstance.NOTIFICATION_STATE -> setNotificationState(context, instance);
+            case AlarmInstance.PICKUP_WAIT_STATE -> setPickupWaitState(context, instance);
             case AlarmInstance.FIRED_STATE -> setFiredState(context, instance);
             case AlarmInstance.SNOOZE_STATE -> setSnoozeState(context, instance, true);
             case AlarmInstance.MISSED_STATE -> setMissedState(context, instance);
@@ -1093,6 +1180,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
                     AlarmVisualCache.cacheDismissedAlarm(instance.mAlarmId);
                 } else if (alarmState == AlarmInstance.NOTIFICATION_STATE
                     || alarmState == AlarmInstance.SNOOZE_STATE
+                    || alarmState == AlarmInstance.PICKUP_WAIT_STATE
                     || alarmState == AlarmInstance.FIRED_STATE) {
                     AlarmVisualCache.invalidate(instance.mAlarmId);
                 }
@@ -1136,7 +1224,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
             Intent intent = new Intent(ACTION_SET_POWEROFF_ALARM);
             intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             intent.setPackage(POWER_OFF_ALARM_PACKAGE);
-            intent.putExtra(TIME, instance.getAlarmTime().getTimeInMillis());
+            intent.putExtra(TIME, instance.getNextRingTime().getTimeInMillis());
             context.sendBroadcast(intent);
         } catch (Exception ignored) {
             // Power-off alarm feature is unsupported or blocked.

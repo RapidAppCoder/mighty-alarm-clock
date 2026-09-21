@@ -143,6 +143,10 @@ public class ClockProvider extends ContentProvider {
             ALARMS_TABLE_NAME + "." + AlarmsColumns.INTERVAL_FIRE_COUNT);
         sAlarmsWithInstancesProjection.put(ALARMS_TABLE_NAME + "." + AlarmsColumns.EXCHANGE_STATUS,
             ALARMS_TABLE_NAME + "." + AlarmsColumns.EXCHANGE_STATUS);
+        sAlarmsWithInstancesProjection.put(ALARMS_TABLE_NAME + "." + AlarmsColumns.PICKUP_WAIT_ENABLED,
+            ALARMS_TABLE_NAME + "." + AlarmsColumns.PICKUP_WAIT_ENABLED);
+        sAlarmsWithInstancesProjection.put(ALARMS_TABLE_NAME + "." + AlarmsColumns.PICKUP_WAIT_MINUTES,
+            ALARMS_TABLE_NAME + "." + AlarmsColumns.PICKUP_WAIT_MINUTES);
 
         sAlarmsWithInstancesProjection.put(INSTANCES_TABLE_NAME + "." + InstancesColumns.ALARM_STATE,
             INSTANCES_TABLE_NAME + "." + InstancesColumns.ALARM_STATE);

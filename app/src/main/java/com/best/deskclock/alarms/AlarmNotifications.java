@@ -10,6 +10,7 @@ import static com.best.deskclock.settings.PreferencesDefaultValues.ALARM_SNOOZE_
 import static com.best.deskclock.utils.NotificationUtils.ALARM_MISSED_NOTIFICATION_CHANNEL_ID;
 import static com.best.deskclock.utils.NotificationUtils.ALARM_SNOOZE_NOTIFICATION_CHANNEL_ID;
 import static com.best.deskclock.utils.NotificationUtils.ALARM_UPCOMING_NOTIFICATION_CHANNEL_ID;
+import static com.best.deskclock.utils.NotificationUtils.ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID;
 import static com.best.deskclock.utils.NotificationUtils.FIRING_NOTIFICATION_CHANNEL_ID;
 
 import android.Manifest;
@@ -40,6 +41,7 @@ import com.best.deskclock.utils.Utils;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -83,6 +85,11 @@ public final class AlarmNotifications {
      * {link com.best.deskclock.data.NotificationModel}
      */
     private static final int ALARM_FIRING_NOTIFICATION_ID = Integer.MAX_VALUE - 7;
+
+    /**
+     * Ongoing notification that keeps the wake-window watcher in the foreground.
+     */
+    public static final int WAKE_WINDOW_FOREGROUND_NOTIFICATION_ID = Integer.MAX_VALUE - 8;
 
     private static boolean isGroupSummary(Notification n) {
         return (n.flags & Notification.FLAG_GROUP_SUMMARY) == Notification.FLAG_GROUP_SUMMARY;
@@ -502,6 +509,10 @@ public final class AlarmNotifications {
         }
     }
 
+    static void clearNotificationId(Context context, int id) {
+        NotificationManagerCompat.from(context).cancel(id);
+    }
+
     public static synchronized void clearNotification(Context context, AlarmInstance instance) {
         LogUtils.v("Clearing notifications for alarm instance: " + instance.mId);
         NotificationManagerCompat nm = NotificationManagerCompat.from(context);
@@ -512,11 +523,96 @@ public final class AlarmNotifications {
     }
 
     /**
+     * Silent notification shown while a wake window is open.
+     */
+    public static Notification buildPickupWaitNotification(Context context, AlarmInstance instance) {
+        final Context localizedContext = Utils.getLocalizedContext(context);
+        final int id = instance.hashCode();
+        final String title = instance.mLabel == null || instance.mLabel.isEmpty()
+            ? localizedContext.getString(R.string.mighty_wake_window_notification_title)
+            : instance.mLabel;
+        final String text = localizedContext.getString(R.string.mighty_wake_window_until,
+            AlarmUtils.getFormattedTime(localizedContext, instance.getPickupDeadline()));
+
+        Intent viewAlarmIntent = createViewAlarmIntent(context, instance);
+        PendingIntent contentIntent = PendingIntent.getActivity(context, id, viewAlarmIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Intent dismissIntent = AlarmStateManager.createStateChangeIntent(context,
+            AlarmStateManager.ALARM_DISMISS_TAG, instance, AlarmInstance.PREDISMISSED_STATE);
+        PendingIntent dismissPendingIntent = PendingIntent.getService(context, id, dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        return new NotificationCompat.Builder(context, ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID)
+            .setShowWhen(false)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(contentIntent)
+            .setColor(ContextCompat.getColor(context, R.color.md_theme_primary))
+            .setSmallIcon(R.drawable.ic_tab_alarm_static)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setLocalOnly(true)
+            .addAction(R.drawable.ic_alarm_off,
+                localizedContext.getString(R.string.alarm_alert_dismiss_text), dismissPendingIntent)
+            .build();
+    }
+
+    public static void showPickupWaitNotification(Context context, AlarmInstance instance) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManagerCompat.from(context).notify(instance.hashCode(),
+            buildPickupWaitNotification(context, instance));
+    }
+
+    /**
+     * Foreground notification for the watcher. With a single waiting alarm it is that alarm;
+     * with several it only says how many windows are open.
+     */
+    public static Notification buildWakeWindowServiceNotification(Context context, List<AlarmInstance> waiting) {
+        if (waiting.size() == 1) {
+            return buildPickupWaitNotification(context, waiting.get(0));
+        }
+        if (waiting.isEmpty()) {
+            final Context localizedContext = Utils.getLocalizedContext(context);
+            return new NotificationCompat.Builder(context, ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_tab_alarm_static)
+                .setContentTitle(localizedContext.getString(R.string.mighty_wake_window_notification_title))
+                .setSilent(true)
+                .setOngoing(true)
+                .build();
+        }
+        final Context localizedContext = Utils.getLocalizedContext(context);
+        final String text = localizedContext.getResources().getQuantityString(
+            R.plurals.mighty_wake_window_count, waiting.size(), waiting.size());
+        return new NotificationCompat.Builder(context, ALARM_WAKE_WINDOW_NOTIFICATION_CHANNEL_ID)
+            .setShowWhen(false)
+            .setContentTitle(localizedContext.getString(R.string.mighty_wake_window_notification_title))
+            .setContentText(text)
+            .setColor(ContextCompat.getColor(context, R.color.md_theme_primary))
+            .setSmallIcon(R.drawable.ic_tab_alarm_static)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setLocalOnly(true)
+            .build();
+    }
+
+    /**
      * Updates the notification for an existing alarm.
      */
     public static void updateNotification(Context context, AlarmInstance instance) {
         switch (instance.mAlarmState) {
             case AlarmInstance.NOTIFICATION_STATE -> showUpcomingNotification(context, instance);
+            case AlarmInstance.PICKUP_WAIT_STATE -> PickupWaitService.sync(context);
             case AlarmInstance.FIRED_STATE -> showAlarmNotification(context, instance);
             case AlarmInstance.SNOOZE_STATE -> showSnoozeNotification(context, instance);
             case AlarmInstance.MISSED_STATE -> showMissedNotification(context, instance);

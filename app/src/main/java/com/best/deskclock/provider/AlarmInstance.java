@@ -70,7 +70,9 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         MISSED_ALARM_REPEAT_LIMIT,
         CRESCENDO_DURATION,
         ALARM_VOLUME,
-        SNOOZE_COUNT
+        SNOOZE_COUNT,
+        PICKUP_WAIT_ENABLED,
+        PICKUP_WAIT_MINUTES
     };
 
     /**
@@ -98,8 +100,10 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
     private static final int CRESCENDO_DURATION_INDEX = 18;
     private static final int ALARM_VOLUME_INDEX = 19;
     private static final int SNOOZE_COUNT_INDEX = 20;
+    private static final int PICKUP_WAIT_ENABLED_INDEX = 21;
+    private static final int PICKUP_WAIT_MINUTES_INDEX = 22;
 
-    private static final int COLUMN_COUNT = SNOOZE_COUNT_INDEX + 1;
+    private static final int COLUMN_COUNT = PICKUP_WAIT_MINUTES_INDEX + 1;
     // Public fields
     public long mId;
     public int mYear;
@@ -123,6 +127,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
     // Alarm volume level in steps; not a percentage
     public int mAlarmVolume;
     public int mSnoozeCount;
+    public boolean mPickupWaitEnabled;
+    public int mPickupWaitMinutes;
 
     public AlarmInstance(Calendar calendar, Long alarmId) {
         this(calendar);
@@ -146,6 +152,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         mCrescendoDuration = DEFAULT_VOLUME_CRESCENDO_DURATION;
         mAlarmVolume = DEFAULT_ALARM_VOLUME;
         mSnoozeCount = 0;
+        mPickupWaitEnabled = false;
+        mPickupWaitMinutes = Alarm.PICKUP_WAIT_MINUTES_DEFAULT;
     }
 
     public AlarmInstance(AlarmInstance instance) {
@@ -170,6 +178,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         this.mCrescendoDuration = instance.mCrescendoDuration;
         this.mAlarmVolume = instance.mAlarmVolume;
         this.mSnoozeCount = instance.mSnoozeCount;
+        this.mPickupWaitEnabled = instance.mPickupWaitEnabled;
+        this.mPickupWaitMinutes = instance.mPickupWaitMinutes;
     }
 
     public AlarmInstance(Cursor c, boolean joinedTable) {
@@ -196,6 +206,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
                 mCrescendoDuration = DEFAULT_VOLUME_CRESCENDO_DURATION;
                 mAlarmVolume = DEFAULT_ALARM_VOLUME;
                 mSnoozeCount = 0;
+                mPickupWaitEnabled = false;
+                mPickupWaitMinutes = Alarm.PICKUP_WAIT_MINUTES_DEFAULT;
                 mRingtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
                 mAlarmId = INVALID_ID;
                 mAlarmState = SILENT_STATE;
@@ -218,6 +230,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
                 mCrescendoDuration = c.getInt(Alarm.INSTANCE_CRESCENDO_DURATION_INDEX);
                 mAlarmVolume = c.getInt(Alarm.INSTANCE_ALARM_VOLUME_INDEX);
                 mSnoozeCount = c.getInt(Alarm.INSTANCE_SNOOZE_COUNT_INDEX);
+                mPickupWaitEnabled = false;
+                mPickupWaitMinutes = Alarm.PICKUP_WAIT_MINUTES_DEFAULT;
                 mRingtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
                 mAlarmId = c.getLong(Alarm.ID_INDEX);
                 mAlarmState = c.getInt(Alarm.INSTANCE_STATE_INDEX);
@@ -241,6 +255,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
             mCrescendoDuration = c.getInt(CRESCENDO_DURATION_INDEX);
             mAlarmVolume = c.getInt(ALARM_VOLUME_INDEX);
             mSnoozeCount = c.getInt(SNOOZE_COUNT_INDEX);
+            mPickupWaitEnabled = c.getInt(PICKUP_WAIT_ENABLED_INDEX) == 1;
+            mPickupWaitMinutes = Alarm.clampPickupWaitMinutes(c.getInt(PICKUP_WAIT_MINUTES_INDEX));
             if (c.isNull(RINGTONE_INDEX)) {
                 // Should we be saving this with the current ringtone or leave it null
                 // so it changes when user changes default ringtone?
@@ -288,6 +304,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         values.put(CRESCENDO_DURATION, mCrescendoDuration);
         values.put(ALARM_VOLUME, mAlarmVolume);
         values.put(SNOOZE_COUNT, mSnoozeCount);
+        values.put(PICKUP_WAIT_ENABLED, mPickupWaitEnabled ? 1 : 0);
+        values.put(PICKUP_WAIT_MINUTES, Alarm.clampPickupWaitMinutes(mPickupWaitMinutes));
 
         return values;
     }
@@ -502,6 +520,26 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         return calendar;
     }
 
+    /**
+     * When a wake window is open, the guaranteed ring time is the scheduled time plus the
+     * window length. Otherwise this is the scheduled time itself.
+     */
+    public Calendar getNextRingTime() {
+        if (mAlarmState == PICKUP_WAIT_STATE && mPickupWaitEnabled) {
+            return getPickupDeadline();
+        }
+        return getAlarmTime();
+    }
+
+    /**
+     * @return the moment the wake window forces ringing, even if the phone was never moved.
+     */
+    public Calendar getPickupDeadline() {
+        final Calendar deadline = getAlarmTime();
+        deadline.add(Calendar.MINUTE, Alarm.clampPickupWaitMinutes(mPickupWaitMinutes));
+        return deadline;
+    }
+
     public void setAlarmTime(Calendar calendar) {
         mYear = calendar.get(Calendar.YEAR);
         mMonth = calendar.get(Calendar.MONTH);
@@ -592,6 +630,8 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
             ", mCrescendoDuration=" + mCrescendoDuration +
             ", mAlarmVolume=" + mAlarmVolume +
             ", mSnoozeCount=" + mSnoozeCount +
+            ", mPickupWaitEnabled=" + mPickupWaitEnabled +
+            ", mPickupWaitMinutes=" + mPickupWaitMinutes +
             '}';
     }
 }
