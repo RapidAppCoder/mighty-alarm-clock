@@ -143,6 +143,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private String mTag;
     private boolean mIsNewAlarm;
     private boolean mIsDeleted;
+    private boolean mDiscardChanges;
     private int mScreenHeight;
     private int mVisualPadding;
 
@@ -221,7 +222,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             nullifyClickListeners(mBinding.digitalClock, mBinding.scheduleAlarmLayout, mBinding.pauseAlarmLayout, mBinding.editLabel,
                 mBinding.chooseRingtone, mBinding.vibrationPatternLayout, mBinding.autoSilenceDurationLayout, mBinding.snoozeDurationLayout,
                 mBinding.missedAlarmRepeatLimitLayout, mBinding.crescendoDurationLayout, mBinding.alarmVolumeLayout, mBinding.deleteButton,
-                mBinding.duplicateButton);
+                mBinding.duplicateButton, mBinding.discardButton, mBinding.saveButton);
         }
 
         // DialogFragment.onDestroyView() invokes onDismiss(), which may call saveAlarmSettings().
@@ -306,6 +307,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         bindMightyAlarmFeatures();
         bindDeleteButton();
         bindDuplicateButton();
+        bindDiscardButton();
+        bindSaveButton();
 
         updateAllGroupBackgrounds();
 
@@ -332,7 +335,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
     @Override
     public void onDismiss(@NonNull DialogInterface dialog) {
-        if (getActivity() != null && !getActivity().isChangingConfigurations()) {
+        if (getActivity() != null && !getActivity().isChangingConfigurations() && !mDiscardChanges) {
             saveAlarmSettings();
         }
 
@@ -1650,6 +1653,23 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
             Utils.performHapticFeedback(mBinding.duplicateButton, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
 
+            dismiss();
+        });
+    }
+
+    private void bindDiscardButton() {
+        mBinding.discardButton.setTypeface(mGeneralTypeface);
+        mBinding.discardButton.setOnClickListener(v -> {
+            mDiscardChanges = true;
+            Utils.performHapticFeedback(v, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            dismiss();
+        });
+    }
+
+    private void bindSaveButton() {
+        mBinding.saveButton.setTypeface(mGeneralTypeface);
+        mBinding.saveButton.setOnClickListener(v -> {
+            Utils.performHapticFeedback(v, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
             dismiss();
         });
     }

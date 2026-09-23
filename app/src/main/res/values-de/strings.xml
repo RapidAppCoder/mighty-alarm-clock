@@ -852,6 +852,8 @@
     <string name="mighty_backup_interval_24h">Alle 24 Stunden</string>
     <string name="mighty_backup_interval_48h">Alle 48 Stunden</string>
 
+    <string name="mighty_alarm_edit_save">Speichern</string>
+    <string name="mighty_alarm_edit_discard">Verwerfen</string>
     <string name="mighty_wake_window_title">Weckfenster</string>
     <string name="mighty_wake_window_summary">Klingelt bei Bewegung oder Benutzung, spätestens am Ende des Fensters.</string>
     <string name="mighty_wake_window_enabled_title">Weckfenster</string>

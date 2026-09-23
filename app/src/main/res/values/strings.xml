@@ -1679,6 +1679,8 @@
     <string name="mighty_backup_interval_48h">Every 48 hours</string>
 
     <!-- Alarm edit bottom sheet: snooze extension section -->
+    <string name="mighty_alarm_edit_save">Save</string>
+    <string name="mighty_alarm_edit_discard">Discard</string>
     <string name="mighty_wake_window_title">Wake window</string>
     <string name="mighty_wake_window_summary">Rings when the phone is moved or used, and at the latest when the window ends.</string>
     <string name="mighty_wake_window_enabled_title">Wake window</string>
