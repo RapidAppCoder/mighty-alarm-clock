@@ -48,7 +48,11 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
+import android.widget.Filter;
+import android.widget.Filterable;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -182,7 +186,11 @@ public final class AlarmFragment extends DeskClockFragment
     private List<AlarmItemHolder> mAllItemHolders = new ArrayList<>();
     private String mSearchQuery = "";
     private final List<String> mSearchHistory = new ArrayList<>();
-    private ArrayAdapter<String> mSearchHistoryAdapter;
+    /** Rows currently shown in the history dropdown. Rebuilt before each refresh. */
+    private final List<String> mVisibleSearchHistory = new ArrayList<>();
+    private SearchHistoryAdapter mSearchHistoryAdapter;
+    private int mSearchHistoryRevision;
+    private boolean mSuppressHistorySelection;
     private boolean mFilterEnabledOnly = false;
     private boolean mFilterRepeatingOnly = false;
     private boolean mFilterOneShotOnly = false;
@@ -346,7 +354,7 @@ public final class AlarmFragment extends DeskClockFragment
         restoreFilterStateFromPrefs();
         restoreSearchHistoryFromPrefs();
 
-        mSearchHistoryAdapter = new SearchHistoryAdapter(requireContext());
+        mSearchHistoryAdapter = new SearchHistoryAdapter();
         refreshSearchHistoryAdapter();
         mBinding.alarmSearchEditText.setAdapter(mSearchHistoryAdapter);
         mBinding.alarmSearchEditText.setThreshold(0);
@@ -396,6 +404,10 @@ public final class AlarmFragment extends DeskClockFragment
         });
 
         mBinding.alarmSearchEditText.setOnItemClickListener((parent, view, position, id) -> {
+            if (mSuppressHistorySelection) {
+                mSuppressHistorySelection = false;
+                return;
+            }
             rememberSearchQuery();
             mBinding.alarmSearchEditText.dismissDropDown();
         });
@@ -586,6 +598,18 @@ public final class AlarmFragment extends DeskClockFragment
         refreshSearchHistoryAdapter();
     }
 
+    /**
+     * Keeps the current search text when an existing alarm is opened for editing.
+     * Tapping a list row does not move focus off the search field, so the usual
+     * focus-loss save does not run.
+     */
+    void rememberSearchQueryForEdit() {
+        rememberSearchQuery();
+        if (mBinding != null) {
+            mBinding.alarmSearchEditText.dismissDropDown();
+        }
+    }
+
     private void removeSearchHistoryEntry(String query) {
         if (query == null || mBinding == null) {
             return;
@@ -602,45 +626,151 @@ public final class AlarmFragment extends DeskClockFragment
         }
         persistSearchHistory();
         refreshSearchHistoryAdapter();
-        if (mSearchHistory.isEmpty()) {
+        if (mVisibleSearchHistory.isEmpty()) {
             mBinding.alarmSearchEditText.dismissDropDown();
-        } else {
-            showSearchHistoryDropdown();
+        } else if (mBinding.alarmSearchEditText.isPopupShowing()) {
+            // Rebuild after the click returns, so the popup measures the remaining rows.
+            mBinding.alarmSearchEditText.post(this::showSearchHistoryDropdown);
         }
     }
 
-    private final class SearchHistoryAdapter extends ArrayAdapter<String> {
-        SearchHistoryAdapter(Context context) {
-            super(context, R.layout.alarm_search_history_item, android.R.id.text1, new ArrayList<>());
+    private void selectSearchHistoryEntry(String query) {
+        if (mBinding == null || query == null) {
+            return;
+        }
+        mBinding.alarmSearchEditText.setText(query);
+        mBinding.alarmSearchEditText.setSelection(query.length());
+        rememberSearchQuery();
+        mBinding.alarmSearchEditText.dismissDropDown();
+    }
+
+    private final class SearchHistoryAdapter extends BaseAdapter implements Filterable {
+        private final LayoutInflater mInflater = LayoutInflater.from(requireContext());
+        private final Filter mFilter = new Filter() {
+            @Override
+            protected FilterResults performFiltering(CharSequence constraint) {
+                final int revision = mSearchHistoryRevision;
+                final List<String> source;
+                synchronized (mSearchHistory) {
+                    source = new ArrayList<>(mSearchHistory);
+                }
+                final FilterResults results = new FilterResults();
+                final List<String> filtered = filterSearchHistory(source, constraint);
+                results.values = new HistoryFilterPayload(revision, filtered);
+                results.count = filtered.size();
+                return results;
+            }
+
+            @Override
+            protected void publishResults(CharSequence constraint, FilterResults results) {
+                if (!(results.values instanceof HistoryFilterPayload payload)
+                    || payload.revision != mSearchHistoryRevision) {
+                    return;
+                }
+                mVisibleSearchHistory.clear();
+                mVisibleSearchHistory.addAll(payload.items);
+                notifyDataSetChanged();
+            }
+        };
+
+        @Override
+        public int getCount() {
+            return mVisibleSearchHistory.size();
+        }
+
+        @Override
+        public String getItem(int position) {
+            return mVisibleSearchHistory.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
         }
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            return bindDeleteButton(super.getView(position, convertView, parent), position);
+            return bindHistoryRow(convertView, parent, position);
         }
 
         @Override
         public View getDropDownView(int position, View convertView, ViewGroup parent) {
-            return bindDeleteButton(super.getDropDownView(position, convertView, parent), position);
+            return bindHistoryRow(convertView, parent, position);
         }
 
-        private View bindDeleteButton(View view, int position) {
+        @Override
+        public @NonNull Filter getFilter() {
+            return mFilter;
+        }
+
+        private View bindHistoryRow(View convertView, ViewGroup parent, int position) {
+            final View view = convertView != null
+                ? convertView
+                : mInflater.inflate(R.layout.alarm_search_history_item, parent, false);
             final String item = getItem(position);
+            final TextView text = view.findViewById(android.R.id.text1);
+            text.setText(item);
+            text.setOnClickListener(v -> selectSearchHistoryEntry(item));
             view.findViewById(R.id.alarm_search_history_delete).setOnClickListener(v -> {
+                mSuppressHistorySelection = true;
                 Utils.performHapticFeedback(v, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
-                removeSearchHistoryEntry(item);
+                // After this click returns, otherwise the open popup keeps the old row layout.
+                v.post(() -> removeSearchHistoryEntry(item));
             });
             return view;
         }
     }
 
-    private void refreshSearchHistoryAdapter() {
-        if (mSearchHistoryAdapter == null) {
-            return;
+    private static final class HistoryFilterPayload {
+        final int revision;
+        final List<String> items;
+
+        HistoryFilterPayload(int revision, List<String> items) {
+            this.revision = revision;
+            this.items = items;
         }
-        mSearchHistoryAdapter.clear();
-        mSearchHistoryAdapter.addAll(mSearchHistory);
-        mSearchHistoryAdapter.notifyDataSetChanged();
+    }
+
+    /**
+     * Same prefix match as {@link ArrayAdapter}: the whole entry or any word may start
+     * with the current search text.
+     */
+    private static List<String> filterSearchHistory(List<String> source, CharSequence constraint) {
+        if (constraint == null || constraint.length() == 0) {
+            return new ArrayList<>(source);
+        }
+        final String prefix = constraint.toString().toLowerCase(Locale.getDefault());
+        final List<String> filtered = new ArrayList<>();
+        for (String item : source) {
+            final String value = item.toLowerCase(Locale.getDefault());
+            if (value.startsWith(prefix)) {
+                filtered.add(item);
+                continue;
+            }
+            for (String word : value.split(" ")) {
+                if (word.startsWith(prefix)) {
+                    filtered.add(item);
+                    break;
+                }
+            }
+        }
+        return filtered;
+    }
+
+    private void refreshSearchHistoryAdapter() {
+        mSearchHistoryRevision++;
+        final CharSequence constraint = mBinding == null
+            ? ""
+            : mBinding.alarmSearchEditText.getText();
+        final List<String> source;
+        synchronized (mSearchHistory) {
+            source = new ArrayList<>(mSearchHistory);
+        }
+        mVisibleSearchHistory.clear();
+        mVisibleSearchHistory.addAll(filterSearchHistory(source, constraint));
+        if (mSearchHistoryAdapter != null) {
+            mSearchHistoryAdapter.notifyDataSetChanged();
+        }
     }
 
     private void showSearchHistoryDropdown() {

@@ -87,6 +87,9 @@ public final class AlarmTimeClickHandler {
     }
 
     public void displayBottomSheetDialog(Alarm alarm, boolean isNewAlarm) {
+        if (!isNewAlarm) {
+            mAlarmFragment.rememberSearchQueryForEdit();
+        }
         AlarmEditBottomSheetFragment fragment =
             AlarmEditBottomSheetFragment.newInstance(alarm, alarm.id, mAlarmFragment.getTag(), isNewAlarm);
 
