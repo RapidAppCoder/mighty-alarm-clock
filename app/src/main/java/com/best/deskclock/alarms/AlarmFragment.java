@@ -108,6 +108,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -186,6 +187,12 @@ public final class AlarmFragment extends DeskClockFragment
     private boolean mFilterRepeatingOnly = false;
     private boolean mFilterOneShotOnly = false;
     private int mExtraSortMode = 0; // 0=default, 1=ring count desc, 2=created desc, 3=updated desc, 4=next alarm time asc
+    /** How long a just-top or just-rung alarm stays at the top of a chronological list. */
+    private static final long RECENT_TOP_HOLD_MS = 3 * 60 * 1000L;
+    /** Alarm ids pinned to the top, oldest pin first. A fresh pin is moved to the end. */
+    private final LinkedHashMap<Long, Long> mRecentTopExpiry = new LinkedHashMap<>();
+    /** Soonest alarm plus any firing or snoozing alarm, from the previous chronological sort. */
+    private final Set<Long> mPreviousImminentIds = new HashSet<>();
     /** Spinner sentinel: show every alarm regardless of tags. */
     private static final long FILTER_TAG_ALL = Tag.INVALID_ID;
     /** Spinner sentinel: show only alarms that have no tags assigned. */
@@ -858,12 +865,7 @@ public final class AlarmFragment extends DeskClockFragment
             case 1 -> filtered.sort((a, b) -> Integer.compare(b.item.ringCount, a.item.ringCount));
             case 2 -> filtered.sort((a, b) -> Long.compare(b.item.createdAt, a.item.createdAt));
             case 3 -> filtered.sort((a, b) -> Long.compare(b.item.updatedAt, a.item.updatedAt));
-            case 4 -> {
-                final Calendar now = Calendar.getInstance();
-                filtered.sort((a, b) -> Long.compare(
-                    a.item.getSortableNextAlarmTime(a.getAlarmInstance(), now).getTimeInMillis(),
-                    b.item.getSortableNextAlarmTime(b.getAlarmInstance(), now).getTimeInMillis()));
-            }
+            case 4 -> sortByNextAlarmTime(filtered, !usesChronologicalBaseSort());
             default -> {
                 // Keep the order computed in onLoadFinished (respects the user's alarm sort preference).
             }
@@ -871,6 +873,93 @@ public final class AlarmFragment extends DeskClockFragment
 
         updateFilterResetVisibility();
         setAdapterItems(filtered, SystemClock.elapsedRealtime());
+    }
+
+    private boolean usesChronologicalBaseSort() {
+        return SettingsDAO.getAlarmSorting(mPrefs).equals(SORT_ALARM_BY_NEXT_ALARM_TIME);
+    }
+
+    /**
+     * Orders by next ring time. When {@code recordDrops} is set, alarms that were the soonest
+     * or were firing or snoozing and have since fallen back stay at the top for three minutes.
+     */
+    private void sortByNextAlarmTime(List<AlarmItemHolder> holders, boolean recordDrops) {
+        final Calendar now = Calendar.getInstance();
+        final boolean enabledFirst = recordDrops && SettingsDAO.areEnabledAlarmsDisplayedFirst(mPrefs);
+        if (recordDrops) {
+            holders.sort((a, b) -> compareNextAlarmTime(a, b, now, enabledFirst, false));
+            noteImminentAndPinDropped(holders, now.getTimeInMillis());
+        }
+        holders.sort((a, b) -> compareNextAlarmTime(a, b, now, enabledFirst, true));
+    }
+
+    private int compareNextAlarmTime(AlarmItemHolder a, AlarmItemHolder b, Calendar now,
+            boolean enabledFirst, boolean honorPins) {
+        if (honorPins) {
+            final int rankA = recentTopRank(a.item.id);
+            final int rankB = recentTopRank(b.item.id);
+            if (rankA != rankB) {
+                return Integer.compare(rankB, rankA);
+            }
+        }
+        if (enabledFirst && a.item.enabled != b.item.enabled) {
+            return a.item.enabled ? -1 : 1;
+        }
+        return Long.compare(nextAlarmMillis(a, now), nextAlarmMillis(b, now));
+    }
+
+    private static long nextAlarmMillis(AlarmItemHolder holder, Calendar now) {
+        return holder.item.getSortableNextAlarmTime(holder.getAlarmInstance(), now).getTimeInMillis();
+    }
+
+    private static boolean isFiringOrSnoozed(AlarmItemHolder holder) {
+        final AlarmInstance instance = holder.getAlarmInstance();
+        if (instance == null || instance.mId <= 0) {
+            return false;
+        }
+        return instance.mAlarmState == AlarmInstance.FIRED_STATE
+            || instance.mAlarmState == AlarmInstance.SNOOZE_STATE;
+    }
+
+    /** Newest pin has the highest rank. Expired and unknown ids rank as zero. */
+    private int recentTopRank(long alarmId) {
+        final Long expiry = mRecentTopExpiry.get(alarmId);
+        if (expiry == null || expiry <= System.currentTimeMillis()) {
+            return 0;
+        }
+        int rank = 1;
+        for (Long id : mRecentTopExpiry.keySet()) {
+            if (id == alarmId) {
+                return rank;
+            }
+            rank++;
+        }
+        return 0;
+    }
+
+    private void noteImminentAndPinDropped(List<AlarmItemHolder> naturalOrder, long nowMs) {
+        mRecentTopExpiry.entrySet().removeIf(entry -> entry.getValue() <= nowMs);
+
+        final Set<Long> present = new HashSet<>();
+        final Set<Long> imminent = new HashSet<>();
+        for (AlarmItemHolder holder : naturalOrder) {
+            present.add(holder.item.id);
+            if (isFiringOrSnoozed(holder)) {
+                imminent.add(holder.item.id);
+            }
+        }
+        if (!naturalOrder.isEmpty()) {
+            imminent.add(naturalOrder.get(0).item.id);
+        }
+        for (Long id : mPreviousImminentIds) {
+            if (present.contains(id) && !imminent.contains(id)) {
+                mRecentTopExpiry.remove(id);
+                mRecentTopExpiry.put(id, nowMs + RECENT_TOP_HOLD_MS);
+            }
+        }
+        mRecentTopExpiry.keySet().retainAll(present);
+        mPreviousImminentIds.clear();
+        mPreviousImminentIds.addAll(imminent);
     }
 
     private String tagNamesForAlarm(long alarmId) {
@@ -1131,21 +1220,7 @@ public final class AlarmFragment extends DeskClockFragment
                 return collator.compare(l1, l2);
             });
         } else if (wantsSortByNextAlarmTime) {
-            // Sort by next alarm time if requested
-            Calendar now = Calendar.getInstance();
-            Collections.sort(itemHolders, (h1, h2) -> {
-                if (areEnabledAlarmsFirst && h1.item.enabled != h2.item.enabled) {
-                    // Sort enabled alarms before disabled ones: true comes before false
-                    return h1.item.enabled ? -1 : 1;
-                }
-
-                // Get the next scheduled alarm time for each item
-                Calendar t1 = h1.item.getSortableNextAlarmTime(h1.getAlarmInstance(), now);
-                Calendar t2 = h2.item.getSortableNextAlarmTime(h2.getAlarmInstance(), now);
-
-                // Both alarms have valid upcoming times: compare them chronologically
-                return Long.compare(t1.getTimeInMillis(), t2.getTimeInMillis());
-            });
+            sortByNextAlarmTime(itemHolders, true);
         }
 
         // Keep the full sorted list around so search/filter/extra-sort can be re-applied without
