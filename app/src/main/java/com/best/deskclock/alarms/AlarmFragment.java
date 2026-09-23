@@ -44,6 +44,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -338,8 +339,8 @@ public final class AlarmFragment extends DeskClockFragment
         restoreFilterStateFromPrefs();
         restoreSearchHistoryFromPrefs();
 
-        mSearchHistoryAdapter = new ArrayAdapter<>(requireContext(),
-            android.R.layout.simple_dropdown_item_1line, new ArrayList<>(mSearchHistory));
+        mSearchHistoryAdapter = new SearchHistoryAdapter(requireContext());
+        refreshSearchHistoryAdapter();
         mBinding.alarmSearchEditText.setAdapter(mSearchHistoryAdapter);
         mBinding.alarmSearchEditText.setThreshold(0);
 
@@ -576,6 +577,54 @@ public final class AlarmFragment extends DeskClockFragment
         }
         persistSearchHistory();
         refreshSearchHistoryAdapter();
+    }
+
+    private void removeSearchHistoryEntry(String query) {
+        if (query == null || mBinding == null) {
+            return;
+        }
+        boolean removed = false;
+        for (int i = mSearchHistory.size() - 1; i >= 0; i--) {
+            if (query.equals(mSearchHistory.get(i))) {
+                mSearchHistory.remove(i);
+                removed = true;
+            }
+        }
+        if (!removed) {
+            return;
+        }
+        persistSearchHistory();
+        refreshSearchHistoryAdapter();
+        if (mSearchHistory.isEmpty()) {
+            mBinding.alarmSearchEditText.dismissDropDown();
+        } else {
+            showSearchHistoryDropdown();
+        }
+    }
+
+    private final class SearchHistoryAdapter extends ArrayAdapter<String> {
+        SearchHistoryAdapter(Context context) {
+            super(context, R.layout.alarm_search_history_item, android.R.id.text1, new ArrayList<>());
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            return bindDeleteButton(super.getView(position, convertView, parent), position);
+        }
+
+        @Override
+        public View getDropDownView(int position, View convertView, ViewGroup parent) {
+            return bindDeleteButton(super.getDropDownView(position, convertView, parent), position);
+        }
+
+        private View bindDeleteButton(View view, int position) {
+            final String item = getItem(position);
+            view.findViewById(R.id.alarm_search_history_delete).setOnClickListener(v -> {
+                Utils.performHapticFeedback(v, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+                removeSearchHistoryEntry(item);
+            });
+            return view;
+        }
     }
 
     private void refreshSearchHistoryAdapter() {

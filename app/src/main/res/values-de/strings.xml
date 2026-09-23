@@ -684,6 +684,7 @@
     <string name="mighty_copy_suffix">(Kopie)</string>
 
     <string name="mighty_search_alarms_hint">Wecker suchen…</string>
+    <string name="mighty_search_history_delete">Aus der Suchhistorie entfernen</string>
     <string name="mighty_filter_enabled">Aktiv</string>
     <string name="mighty_filter_repeating">Wiederholend</string>
     <string name="mighty_filter_one_shot">Einmalig</string>

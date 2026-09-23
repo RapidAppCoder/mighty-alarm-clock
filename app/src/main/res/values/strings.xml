@@ -1481,6 +1481,7 @@
 
     <!-- Hint shown in the alarm list search field -->
     <string name="mighty_search_alarms_hint">Search alarms…</string>
+    <string name="mighty_search_history_delete">Remove from search history</string>
     <!-- Filter chip label: only show enabled alarms -->
     <string name="mighty_filter_enabled">Enabled</string>
     <!-- Filter chip label: only show repeating alarms -->
