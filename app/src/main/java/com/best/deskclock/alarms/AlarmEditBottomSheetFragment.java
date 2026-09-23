@@ -1598,6 +1598,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         button.setLayoutParams(new LinearLayout.LayoutParams(size, size));
         button.setPadding(0, 0, 0, 0);
         button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        button.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(
+            context, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)));
 
         final TypedValue outValue = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true);
