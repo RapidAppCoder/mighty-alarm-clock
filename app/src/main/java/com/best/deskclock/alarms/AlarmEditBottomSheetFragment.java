@@ -31,7 +31,9 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -143,6 +145,13 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private String mTag;
     private boolean mIsNewAlarm;
     private boolean mIsDeleted;
+    private static final int REPEAT_MODE_ONCE = 0;
+    private static final int REPEAT_MODE_WEEKDAYS = 1;
+    private static final int REPEAT_MODE_INTERVAL = 2;
+    private int mRepeatMode = REPEAT_MODE_ONCE;
+    private boolean mUpdatingRepeatMode;
+    private boolean mUpdatingIntervalUnit;
+    private int mIntervalDisplayValue = 30;
     private boolean mDiscardChanges;
     private int mScreenHeight;
     private int mVisualPadding;
@@ -290,7 +299,9 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         bindCustomDragHandleTooltip();
         bindClock();
+        bindRepeatMode();
         bindDaysOfWeekButtons();
+        bindIntervalSection();
         bindSelectedDate();
         bindPauseAlarm();
         bindLabel();
@@ -404,6 +415,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         List<Integer> weekdays = SettingsDAO.getWeekdayOrder(mPrefs).getCalendarDays();
 
         mBinding.repeatDaysGroup.removeAllViews();
+        mBinding.repeatDaysGroup.clearOnButtonCheckedListeners();
 
         final MaterialButton[] dayButtons = new MaterialButton[7];
 
@@ -436,10 +448,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                     updateDaysOfWeekButtonVisuals(dayButtons[i], isChecked);
 
                     if (isChecked && mAlarm.isIntervalRepeating()) {
-                        mAlarm.repeatIntervalMinutes = 0;
-                        mAlarm.repeatMaxCount = 0;
-                        mAlarm.intervalFireCount = 0;
-                        bindMightyAlarmFeatures();
+                        clearIntervalFields();
+                        mRepeatMode = REPEAT_MODE_WEEKDAYS;
+                        showRepeatModeSelection();
+                        applyRepeatModeVisibility();
+                        refreshIntervalControls();
                     }
 
                     if (!mAlarm.daysOfWeek.isRepeating()) {
@@ -508,47 +521,46 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindPauseAlarm() {
-        boolean isRepeating = mAlarm.isRecurring();
+        final boolean showPause = mRepeatMode != REPEAT_MODE_ONCE;
+        mBinding.pauseAlarmLayout.setVisibility(showPause ? VISIBLE : GONE);
+        if (!showPause) {
+            mBinding.pauseAlarmLayout.setOnClickListener(null);
+            return;
+        }
 
-        mBinding.pauseAlarmLayout.setEnabled(isRepeating);
-        mBinding.pauseAlarm.setEnabled(isRepeating);
+        mBinding.pauseAlarmLayout.setEnabled(true);
+        mBinding.pauseAlarm.setEnabled(true);
         mBinding.pauseAlarm.setTypeface(mGeneralTypeface);
 
         mAlarm.clearPauseIfExpired();
 
-        if (isRepeating && mAlarm.isPauseSet()) {
+        if (mAlarm.isPauseSet()) {
             String dateRangeStr = AlarmUtils.formatPauseDateRange(requireContext(), mAlarm.pauseStartDate, mAlarm.pauseEndDate);
 
             mBinding.pauseAlarm.setText(getString(R.string.pause_alarm_range, dateRangeStr));
 
             mBinding.cancelPauseAlarm.setTypeface(mGeneralTypeface);
             mBinding.cancelPauseAlarm.setVisibility(View.VISIBLE);
-        } else {
-            mBinding.pauseAlarm.setText(R.string.pause_alarm_title);
-
-            mBinding.cancelPauseAlarm.setVisibility(View.GONE);
-        }
-
-        if (isRepeating) {
-            mBinding.pauseAlarmLayout.setOnClickListener(v -> DatePickerDialogFragment.showMaterialDateRangePicker(
-                getChildFragmentManager(),
-                mPrefs,
-                mAlarm,
-                (start, end) -> {
-                    mAlarm.pauseStartDate = start;
-                    mAlarm.pauseEndDate = end;
-                    bindPauseAlarm();
-                }
-            ));
-
             mBinding.cancelPauseAlarm.setOnClickListener(v -> {
                 mAlarm.pauseStartDate = 0;
                 mAlarm.pauseEndDate = 0;
                 bindPauseAlarm();
             });
         } else {
-            mBinding.pauseAlarmLayout.setOnClickListener(null);
+            mBinding.pauseAlarm.setText(R.string.pause_alarm_title);
+            mBinding.cancelPauseAlarm.setVisibility(View.GONE);
         }
+
+        mBinding.pauseAlarmLayout.setOnClickListener(v -> DatePickerDialogFragment.showMaterialDateRangePicker(
+            getChildFragmentManager(),
+            mPrefs,
+            mAlarm,
+            (start, end) -> {
+                mAlarm.pauseStartDate = start;
+                mAlarm.pauseEndDate = end;
+                bindPauseAlarm();
+            }
+        ));
     }
 
     private void bindLabel() {
@@ -897,7 +909,6 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         bindTagsSection();
         bindWakeWindowSection();
-        bindIntervalRepeatSection();
         bindSnoozeExtendSection();
         bindWifiRuleSection();
         bindExchangeSection();
@@ -954,73 +965,216 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         return getResources().getQuantityString(R.plurals.minutes, minutes, minutes);
     }
 
-    private void bindIntervalRepeatSection() {
-        mBinding.mightyFeaturesContainer.addView(createSectionHeader(getString(R.string.mighty_interval_repeat_title)));
+    private void bindRepeatMode() {
+        mRepeatMode = mAlarm.isIntervalRepeating()
+            ? REPEAT_MODE_INTERVAL
+            : mAlarm.daysOfWeek.isRepeating() ? REPEAT_MODE_WEEKDAYS : REPEAT_MODE_ONCE;
 
-        final LinearLayout controlsContainer = new LinearLayout(requireContext());
-        controlsContainer.setOrientation(LinearLayout.VERTICAL);
-        controlsContainer.setVisibility(mAlarm.isIntervalRepeating() ? VISIBLE : GONE);
+        mBinding.repeatModeOnce.setTypeface(mGeneralTypeface);
+        mBinding.repeatModeWeekdays.setTypeface(mGeneralTypeface);
+        mBinding.repeatModeInterval.setTypeface(mGeneralTypeface);
 
-        final int initialMinutes = mAlarm.repeatIntervalMinutes > 0 ? mAlarm.repeatIntervalMinutes : 30;
-        // Prefer hours when the stored interval is a whole number of hours (e.g. 25h).
-        final boolean[] useHours = {initialMinutes >= 60 && initialMinutes % 60 == 0};
-        final int[] pendingMinutes = {initialMinutes};
-        final LinearLayout valueStepperHost = new LinearLayout(requireContext());
-        valueStepperHost.setOrientation(LinearLayout.VERTICAL);
-
-        final Runnable rebuildValueStepper = () -> {
-            valueStepperHost.removeAllViews();
-            if (useHours[0]) {
-                final int hours = Math.max(1, Math.min(168, Math.round(pendingMinutes[0] / 60f)));
-                pendingMinutes[0] = hours * 60;
-                if (mAlarm.isIntervalRepeating()) {
-                    mAlarm.repeatIntervalMinutes = pendingMinutes[0];
-                }
-                valueStepperHost.addView(createStepperRow(
-                    getString(R.string.mighty_interval_value_label),
-                    hours, 1, 168, 1,
-                    value -> getString(R.string.mighty_interval_summary_hours, value),
-                    value -> {
-                        pendingMinutes[0] = value * 60;
-                        mAlarm.repeatIntervalMinutes = pendingMinutes[0];
-                        mAlarm.intervalFireCount = 0;
-                    }));
-            } else {
-                final int displayMinutes = Math.max(1, Math.min(1440, pendingMinutes[0]));
-                pendingMinutes[0] = displayMinutes;
-                if (mAlarm.isIntervalRepeating()) {
-                    mAlarm.repeatIntervalMinutes = pendingMinutes[0];
-                }
-                valueStepperHost.addView(createStepperRow(
-                    getString(R.string.mighty_interval_value_label),
-                    displayMinutes, 1, 1440, 1,
-                    value -> getString(R.string.mighty_interval_summary_minutes, value),
-                    value -> {
-                        pendingMinutes[0] = value;
-                        mAlarm.repeatIntervalMinutes = pendingMinutes[0];
-                        mAlarm.intervalFireCount = 0;
-                    }));
+        mBinding.repeatModeGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked || mUpdatingRepeatMode) {
+                return;
             }
+            if (checkedId == mBinding.repeatModeOnce.getId()) {
+                applyRepeatMode(REPEAT_MODE_ONCE);
+            } else if (checkedId == mBinding.repeatModeWeekdays.getId()) {
+                applyRepeatMode(REPEAT_MODE_WEEKDAYS);
+            } else if (checkedId == mBinding.repeatModeInterval.getId()) {
+                applyRepeatMode(REPEAT_MODE_INTERVAL);
+            }
+        });
+
+        showRepeatModeSelection();
+        applyRepeatModeVisibility();
+    }
+
+    private void showRepeatModeSelection() {
+        final int buttonId;
+        if (mRepeatMode == REPEAT_MODE_WEEKDAYS) {
+            buttonId = mBinding.repeatModeWeekdays.getId();
+        } else if (mRepeatMode == REPEAT_MODE_INTERVAL) {
+            buttonId = mBinding.repeatModeInterval.getId();
+        } else {
+            buttonId = mBinding.repeatModeOnce.getId();
+        }
+        mUpdatingRepeatMode = true;
+        mBinding.repeatModeGroup.check(buttonId);
+        mUpdatingRepeatMode = false;
+    }
+
+    private void applyRepeatMode(int mode) {
+        mRepeatMode = mode;
+        if (mode == REPEAT_MODE_ONCE) {
+            mAlarm.daysOfWeek = Weekdays.NONE;
+            clearIntervalFields();
+            mAlarm.pauseStartDate = 0;
+            mAlarm.pauseEndDate = 0;
+        } else if (mode == REPEAT_MODE_WEEKDAYS) {
+            clearIntervalFields();
+        } else {
+            mAlarm.daysOfWeek = Weekdays.NONE;
+            mAlarm.pauseStartDate = 0;
+            mAlarm.pauseEndDate = 0;
+            if (mAlarm.repeatIntervalMinutes <= 0) {
+                mAlarm.repeatIntervalMinutes = 30;
+                mAlarm.repeatIntervalUnit = Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
+            }
+        }
+        applyRepeatModeVisibility();
+        bindDaysOfWeekButtons();
+        refreshIntervalControls();
+        bindSelectedDate();
+        bindPauseAlarm();
+        bindDeleteOccasionalAlarmAfterUse();
+    }
+
+    private void applyRepeatModeVisibility() {
+        final boolean weekdays = mRepeatMode == REPEAT_MODE_WEEKDAYS;
+        final boolean interval = mRepeatMode == REPEAT_MODE_INTERVAL;
+        mBinding.repeatDaysGroup.setVisibility(weekdays ? VISIBLE : GONE);
+        mBinding.intervalRepeatContainer.setVisibility(interval ? VISIBLE : GONE);
+        mBinding.scheduleAlarmLayout.setVisibility(weekdays ? GONE : VISIBLE);
+    }
+
+    private void clearIntervalFields() {
+        mAlarm.repeatIntervalMinutes = 0;
+        mAlarm.repeatIntervalUnit = Alarm.REPEAT_INTERVAL_UNIT_LEGACY;
+        mAlarm.repeatMaxCount = 0;
+        mAlarm.intervalFireCount = 0;
+    }
+
+    private void bindIntervalSection() {
+        mBinding.intervalUnitMinutes.setTypeface(mGeneralTypeface);
+        mBinding.intervalUnitHours.setTypeface(mGeneralTypeface);
+        mBinding.intervalUnitDays.setTypeface(mGeneralTypeface);
+        mBinding.intervalValue.setTypeface(mGeneralTypeface);
+
+        mBinding.intervalUnitGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked || mUpdatingIntervalUnit) {
+                return;
+            }
+            commitIntervalUnit(unitForButton(checkedId));
+        });
+
+        mBinding.intervalValueMinus.setOnClickListener(v -> stepInterval(-1, v));
+        mBinding.intervalValuePlus.setOnClickListener(v -> stepInterval(1, v));
+        attachIntervalSwipe(mBinding.intervalValue);
+        refreshIntervalControls();
+    }
+
+    private void refreshIntervalControls() {
+        final int minutes = mAlarm.isIntervalRepeating() ? mAlarm.repeatIntervalMinutes : 30;
+        final int unit = mAlarm.isIntervalRepeating()
+            ? mAlarm.effectiveRepeatIntervalUnit()
+            : Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
+        mIntervalDisplayValue = displayValueFor(minutes, unit);
+        mUpdatingIntervalUnit = true;
+        mBinding.intervalUnitGroup.check(buttonIdForUnit(unit));
+        mUpdatingIntervalUnit = false;
+        mBinding.intervalValue.setText(formatIntervalValue(unit, mIntervalDisplayValue));
+        rebuildIntervalMaxRow();
+    }
+
+    private void commitIntervalUnit(int unit) {
+        final int minutes = mAlarm.repeatIntervalMinutes > 0 ? mAlarm.repeatIntervalMinutes : 30;
+        final int display = displayValueFor(minutes, unit);
+        mIntervalDisplayValue = display;
+        mAlarm.repeatIntervalUnit = unit;
+        mAlarm.repeatIntervalMinutes = minutesFor(unit, display);
+        mAlarm.intervalFireCount = 0;
+        mBinding.intervalValue.setText(formatIntervalValue(unit, display));
+    }
+
+    private void stepInterval(int delta, View hapticSource) {
+        final int unit = currentIntervalUnit();
+        final int next = clampInterval(mIntervalDisplayValue + delta, unit);
+        if (next == mIntervalDisplayValue) {
+            return;
+        }
+        mIntervalDisplayValue = next;
+        commitIntervalDisplay(unit, next);
+        mBinding.intervalValue.setText(formatIntervalValue(unit, next));
+        Utils.performHapticFeedback(hapticSource, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+    }
+
+    private void commitIntervalDisplay(int unit, int displayValue) {
+        mAlarm.repeatIntervalUnit = unit;
+        mAlarm.repeatIntervalMinutes = minutesFor(unit, displayValue);
+        mAlarm.intervalFireCount = 0;
+    }
+
+    private void attachIntervalSwipe(View target) {
+        final int slop = ViewConfiguration.get(target.getContext()).getScaledTouchSlop();
+        final float density = mDisplayMetrics.density;
+        final float[] downX = new float[1];
+        final float[] downY = new float[1];
+        final int[] origin = new int[1];
+        final int[] lastValue = new int[1];
+        final boolean[] horizontal = new boolean[1];
+        target.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN -> {
+                    downX[0] = event.getX();
+                    downY[0] = event.getY();
+                    origin[0] = mIntervalDisplayValue;
+                    lastValue[0] = origin[0];
+                    horizontal[0] = false;
+                    return true;
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    final float dx = event.getX() - downX[0];
+                    final float dy = event.getY() - downY[0];
+                    if (!horizontal[0]) {
+                        if (Math.abs(dx) <= slop || Math.abs(dx) <= Math.abs(dy)) {
+                            return true;
+                        }
+                        horizontal[0] = true;
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    final int unit = currentIntervalUnit();
+                    final int next = clampInterval(origin[0] + intervalStepsForDrag(unit, dx, density), unit);
+                    if (next != lastValue[0]) {
+                        lastValue[0] = next;
+                        mIntervalDisplayValue = next;
+                        commitIntervalDisplay(unit, next);
+                        mBinding.intervalValue.setText(formatIntervalValue(unit, next));
+                        Utils.performHapticFeedback(v, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                    return true;
+                }
+                default -> {
+                    return false;
+                }
+            }
+        });
+    }
+
+    /**
+     * Steps follow the drag distance, with a light acceleration so a long swipe moves
+     * more than a few single steps. Release speed does not add a further jump.
+     */
+    private static int intervalStepsForDrag(int unit, float dxPx, float density) {
+        final float dp = Math.abs(dxPx) / Math.max(density, 0.1f);
+        final float accelerated = dp + (dp * dp) / 400f;
+        final float dpPerStep = switch (unit) {
+            case Alarm.REPEAT_INTERVAL_UNIT_HOURS -> 18f;
+            case Alarm.REPEAT_INTERVAL_UNIT_DAYS -> 12f;
+            default -> 6f;
         };
+        final int steps = (int) (accelerated / dpPerStep);
+        return dxPx < 0 ? -steps : steps;
+    }
 
-        final String[] unitLabels = {
-            getString(R.string.mighty_interval_unit_minutes),
-            getString(R.string.mighty_interval_unit_hours)
-        };
-        controlsContainer.addView(createSpinnerRow(
-            getString(R.string.mighty_interval_unit_label),
-            unitLabels,
-            useHours[0] ? 1 : 0,
-            position -> {
-                useHours[0] = position == 1;
-                rebuildValueStepper.run();
-                mAlarm.intervalFireCount = 0;
-            }));
-
-        rebuildValueStepper.run();
-        controlsContainer.addView(valueStepperHost);
-
-        controlsContainer.addView(createStepperRow(
+    private void rebuildIntervalMaxRow() {
+        mBinding.intervalMaxHost.removeAllViews();
+        mBinding.intervalMaxHost.addView(createStepperRow(
             getString(R.string.mighty_interval_max_count_label),
             mAlarm.repeatMaxCount, 0, 100, 1,
             value -> value == 0
@@ -1030,31 +1184,90 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 mAlarm.repeatMaxCount = value;
                 mAlarm.intervalFireCount = 0;
             }));
+    }
 
-        mBinding.mightyFeaturesContainer.addView(createSwitchRow(
-            getString(R.string.mighty_interval_repeat_enabled),
-            mAlarm.isIntervalRepeating(),
-            (button, isChecked) -> {
-                Utils.performHapticFeedback(button, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
-                if (isChecked) {
-                    mAlarm.daysOfWeek = Weekdays.NONE;
-                    mAlarm.pauseStartDate = 0;
-                    mAlarm.pauseEndDate = 0;
-                    mAlarm.repeatIntervalMinutes = pendingMinutes[0];
-                    mAlarm.intervalFireCount = 0;
-                    bindDaysOfWeekButtons();
-                    bindSelectedDate();
-                    bindPauseAlarm();
-                    bindDeleteOccasionalAlarmAfterUse();
-                } else {
-                    mAlarm.repeatIntervalMinutes = 0;
-                    mAlarm.repeatMaxCount = 0;
-                    mAlarm.intervalFireCount = 0;
-                }
-                controlsContainer.setVisibility(isChecked ? VISIBLE : GONE);
-            }));
+    private int currentIntervalUnit() {
+        final int checkedId = mBinding.intervalUnitGroup.getCheckedButtonId();
+        if (checkedId == mBinding.intervalUnitHours.getId()) {
+            return Alarm.REPEAT_INTERVAL_UNIT_HOURS;
+        }
+        if (checkedId == mBinding.intervalUnitDays.getId()) {
+            return Alarm.REPEAT_INTERVAL_UNIT_DAYS;
+        }
+        if (checkedId == mBinding.intervalUnitMinutes.getId()) {
+            return Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
+        }
+        return mAlarm.isIntervalRepeating()
+            ? mAlarm.effectiveRepeatIntervalUnit()
+            : Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
+    }
 
-        mBinding.mightyFeaturesContainer.addView(controlsContainer);
+    private int unitForButton(int buttonId) {
+        if (buttonId == mBinding.intervalUnitHours.getId()) {
+            return Alarm.REPEAT_INTERVAL_UNIT_HOURS;
+        }
+        if (buttonId == mBinding.intervalUnitDays.getId()) {
+            return Alarm.REPEAT_INTERVAL_UNIT_DAYS;
+        }
+        return Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
+    }
+
+    private int buttonIdForUnit(int unit) {
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            return mBinding.intervalUnitHours.getId();
+        }
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            return mBinding.intervalUnitDays.getId();
+        }
+        return mBinding.intervalUnitMinutes.getId();
+    }
+
+    private static int displayValueFor(int minutes, int unit) {
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            return clampInterval(Math.round(minutes / 60f), unit);
+        }
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            return clampInterval(Math.round(minutes / (24f * 60f)), unit);
+        }
+        return clampInterval(minutes, unit);
+    }
+
+    private static int minutesFor(int unit, int displayValue) {
+        final int value = clampInterval(displayValue, unit);
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            return value * 60;
+        }
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            return value * 24 * 60;
+        }
+        return value;
+    }
+
+    private static int clampInterval(int value, int unit) {
+        final int min;
+        final int max;
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            min = Alarm.INTERVAL_HOURS_MIN;
+            max = Alarm.INTERVAL_HOURS_MAX;
+        } else if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            min = Alarm.INTERVAL_DAYS_MIN;
+            max = Alarm.INTERVAL_DAYS_MAX;
+        } else {
+            min = Alarm.INTERVAL_MINUTES_MIN;
+            max = Alarm.INTERVAL_MINUTES_MAX;
+        }
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private String formatIntervalValue(int unit, int displayValue) {
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            return getString(R.string.mighty_interval_summary_hours, displayValue);
+        }
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            return getResources().getQuantityString(
+                R.plurals.mighty_interval_summary_days, displayValue, displayValue);
+        }
+        return getString(R.string.mighty_interval_summary_minutes, displayValue);
     }
 
     private void bindTagsSection() {

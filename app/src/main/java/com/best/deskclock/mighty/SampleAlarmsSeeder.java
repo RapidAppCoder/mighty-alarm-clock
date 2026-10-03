@@ -131,6 +131,7 @@ public final class SampleAlarmsSeeder {
             interval.label = context.getString(R.string.mighty_sample_alarm_interval);
             interval.daysOfWeek = Weekdays.NONE;
             interval.repeatIntervalMinutes = 30;
+            interval.repeatIntervalUnit = Alarm.REPEAT_INTERVAL_UNIT_MINUTES;
             interval.repeatMaxCount = 3;
             interval.intervalFireCount = 0;
             interval.addAlarm(cr);
@@ -156,6 +157,7 @@ public final class SampleAlarmsSeeder {
             futureInterval.label = context.getString(R.string.mighty_sample_alarm_future_interval);
             futureInterval.daysOfWeek = Weekdays.NONE;
             futureInterval.repeatIntervalMinutes = 25 * 60;
+            futureInterval.repeatIntervalUnit = Alarm.REPEAT_INTERVAL_UNIT_HOURS;
             futureInterval.repeatMaxCount = 0;
             futureInterval.intervalFireCount = 0;
             futureInterval.addAlarm(cr);

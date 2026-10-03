@@ -264,14 +264,13 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             return;
         }
 
+        final int totalCount = mAdapter.getItemCount();
+        this.mItemPosition = position;
+        this.mTotalCount = totalCount;
+
         Drawable.ConstantState bgState;
 
         if (mAdapter.isUseExpressiveBackground()) {
-            // Phone in portrait mode
-            int totalCount = mAdapter.getItemCount();
-            this.mItemPosition = position;
-            this.mTotalCount = totalCount;
-
             if (totalCount <= 1) {
                 bgState = mAdapter.getBgSingle();
             } else if (position == 0) {
@@ -366,8 +365,14 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
     private static String formatIntervalSummary(Context context, Alarm alarm) {
         final String base;
-        if (alarm.repeatIntervalMinutes >= 60 && alarm.repeatIntervalMinutes % 60 == 0) {
-            base = context.getString(R.string.mighty_interval_summary_hours, alarm.repeatIntervalMinutes / 60);
+        final int unit = alarm.effectiveRepeatIntervalUnit();
+        if (unit == Alarm.REPEAT_INTERVAL_UNIT_DAYS) {
+            final int days = Math.max(1, alarm.repeatIntervalMinutes / (24 * 60));
+            base = context.getResources().getQuantityString(
+                R.plurals.mighty_interval_summary_days, days, days);
+        } else if (unit == Alarm.REPEAT_INTERVAL_UNIT_HOURS) {
+            base = context.getString(R.string.mighty_interval_summary_hours,
+                Math.max(1, alarm.repeatIntervalMinutes / 60));
         } else {
             base = context.getString(R.string.mighty_interval_summary_minutes, alarm.repeatIntervalMinutes);
         }

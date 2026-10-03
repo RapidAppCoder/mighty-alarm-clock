@@ -324,6 +324,14 @@ public final class ClockContract {
         String REPEAT_INTERVAL_MINUTES = "repeat_interval_minutes";
 
         /**
+         * How {@link #REPEAT_INTERVAL_MINUTES} is interpreted.
+         * 0 means a legacy alarm: whole hours when the stored minutes are divisible by 60,
+         * otherwise minutes. 1 minutes, 2 hours, 3 calendar days.
+         * <p>Type: INTEGER</p>
+         */
+        String REPEAT_INTERVAL_UNIT = "repeat_interval_unit";
+
+        /**
          * Maximum number of interval firings before the alarm is disabled.
          * 0 means unlimited.
          * <p>Type: INTEGER</p>

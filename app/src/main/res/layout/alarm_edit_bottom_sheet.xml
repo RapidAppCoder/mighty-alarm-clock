@@ -27,48 +27,46 @@
 
             <com.best.deskclock.uicomponents.TextTime
                 android:id="@+id/digital_clock"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="14dp"
+                android:layout_marginStart="14dp"
                 android:paddingHorizontal="10dp"
-                android:gravity="center"
+                android:paddingVertical="4dp"
+                android:gravity="start|center_vertical"
+                android:includeFontPadding="true"
                 android:fontFeatureSettings="tnum"
                 android:textSize="48sp"
                 android:textStyle="bold"
                 android:focusable="true"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/schedule_alarm_layout"
                 app:layout_constraintTop_toTopOf="parent"
                 tools:text="08:30" />
 
-            <!-- Day buttons are added programmatically -->
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                style="@style/Widget.Material3.MaterialButtonGroup.Connected"
-                android:id="@+id/repeat_days_group"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="14dp"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                app:singleSelection="false"
-                app:layout_constraintTop_toBottomOf="@id/digital_clock" />
-
             <LinearLayout
                 android:id="@+id/schedule_alarm_layout"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="10dp"
-                android:layout_marginTop="8dp"
-                app:layout_constraintTop_toBottomOf="@id/repeat_days_group">
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                app:layout_constrainedWidth="true"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@id/digital_clock"
+                app:layout_constraintBottom_toBottomOf="@id/digital_clock"
+                app:layout_constraintWidth_max="190dp">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/schedule_alarm"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:paddingHorizontal="10dp"
                     android:focusable="true"
                     android:drawableStart="@drawable/ic_calendar_clock"
                     android:drawablePadding="10dp"
                     android:gravity="center_vertical"
+                    android:maxWidth="150dp"
                     android:maxLines="2"
                     android:ellipsize="end"
                     tools:text="@string/schedule_alarm_title" />
@@ -94,13 +92,184 @@
 
             </LinearLayout>
 
+            <androidx.constraintlayout.widget.Barrier
+                android:id="@+id/time_date_barrier"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:barrierDirection="bottom"
+                app:constraint_referenced_ids="digital_clock,schedule_alarm_layout" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/repeat_mode_group"
+                style="@style/Widget.Material3.MaterialButtonGroup.Connected"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="14dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                app:layout_constraintTop_toBottomOf="@id/time_date_barrier"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/repeat_mode_once"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/mighty_repeat_mode_once"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/repeat_mode_weekdays"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/mighty_repeat_mode_weekdays"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/repeat_mode_interval"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/mighty_repeat_mode_interval"
+                    android:textSize="13sp" />
+
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <!-- Day buttons are added programmatically -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                style="@style/Widget.Material3.MaterialButtonGroup.Connected"
+                android:id="@+id/repeat_days_group"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="14dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:visibility="gone"
+                app:singleSelection="false"
+                app:layout_constraintTop_toBottomOf="@id/repeat_mode_group" />
+
+            <LinearLayout
+                android:id="@+id/interval_repeat_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="14dp"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                app:layout_constraintTop_toBottomOf="@id/repeat_days_group">
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/interval_unit_group"
+                    style="@style/Widget.Material3.MaterialButtonGroup.Connected"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/interval_unit_minutes"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/mighty_interval_unit_minutes"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/interval_unit_hours"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/mighty_interval_unit_hours"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/interval_unit_days"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/mighty_interval_unit_days"
+                        android:textSize="13sp" />
+
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <LinearLayout
+                    android:id="@+id/interval_value_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/interval_value_minus"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/mighty_interval_decrease"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_minus"
+                        app:tint="?attr/colorOnSurface" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/interval_value"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
+                        android:minHeight="48dp"
+                        android:textSize="22sp"
+                        tools:text="Alle 30 Min" />
+
+                    <ImageButton
+                        android:id="@+id/interval_value_plus"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/mighty_interval_increase"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_add"
+                        app:tint="?attr/colorOnSurface" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/interval_max_host"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/pause_alarm_layout"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginHorizontal="10dp"
                 android:layout_marginTop="2dp"
-                app:layout_constraintTop_toBottomOf="@id/schedule_alarm_layout">
+                android:visibility="gone"
+                app:layout_constraintTop_toBottomOf="@id/interval_repeat_container">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/pause_alarm"
@@ -143,7 +312,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="10dp"
-                android:layout_marginTop="10dp"
                 android:minHeight="48dp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="10dp"

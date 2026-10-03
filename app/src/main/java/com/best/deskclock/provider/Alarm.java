@@ -167,7 +167,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         INTERVAL_FIRE_COUNT,
         EXCHANGE_STATUS,
         PICKUP_WAIT_ENABLED,
-        PICKUP_WAIT_MINUTES
+        PICKUP_WAIT_MINUTES,
+        REPEAT_INTERVAL_UNIT
     };
     private static final String[] QUERY_ALARMS_WITH_INSTANCES_COLUMNS = {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + _ID,
@@ -210,6 +211,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + EXCHANGE_STATUS,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + PICKUP_WAIT_ENABLED,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + PICKUP_WAIT_MINUTES,
+        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + REPEAT_INTERVAL_UNIT,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.ALARM_STATE,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns._ID,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.YEAR,
@@ -274,28 +276,29 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     private static final int EXCHANGE_STATUS_INDEX = 37;
     private static final int PICKUP_WAIT_ENABLED_INDEX = 38;
     private static final int PICKUP_WAIT_MINUTES_INDEX = 39;
+    private static final int REPEAT_INTERVAL_UNIT_INDEX = 40;
 
-    public static final int INSTANCE_STATE_INDEX = 40;
-    public static final int INSTANCE_ID_INDEX = 41;
-    public static final int INSTANCE_YEAR_INDEX = 42;
-    public static final int INSTANCE_MONTH_INDEX = 43;
-    public static final int INSTANCE_DAY_INDEX = 44;
-    public static final int INSTANCE_HOUR_INDEX = 45;
-    public static final int INSTANCE_MINUTE_INDEX = 46;
-    public static final int INSTANCE_LABEL_INDEX = 47;
-    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 48;
-    public static final int INSTANCE_VIBRATE_INDEX = 49;
-    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 50;
-    public static final int INSTANCE_FLASH_INDEX = 51;
-    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 52;
-    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 53;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 54;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 55;
-    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 56;
-    public static final int INSTANCE_ALARM_VOLUME_INDEX = 57;
-    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 58;
+    public static final int INSTANCE_STATE_INDEX = 41;
+    public static final int INSTANCE_ID_INDEX = 42;
+    public static final int INSTANCE_YEAR_INDEX = 43;
+    public static final int INSTANCE_MONTH_INDEX = 44;
+    public static final int INSTANCE_DAY_INDEX = 45;
+    public static final int INSTANCE_HOUR_INDEX = 46;
+    public static final int INSTANCE_MINUTE_INDEX = 47;
+    public static final int INSTANCE_LABEL_INDEX = 48;
+    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 49;
+    public static final int INSTANCE_VIBRATE_INDEX = 50;
+    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 51;
+    public static final int INSTANCE_FLASH_INDEX = 52;
+    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 53;
+    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 54;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 55;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 56;
+    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 57;
+    public static final int INSTANCE_ALARM_VOLUME_INDEX = 58;
+    public static final int INSTANCE_SNOOZE_COUNT_INDEX = 59;
 
-    private static final int COLUMN_COUNT = PICKUP_WAIT_MINUTES_INDEX + 1;
+    private static final int COLUMN_COUNT = REPEAT_INTERVAL_UNIT_INDEX + 1;
 
     /** Shortest wake window, in minutes. */
     public static final int PICKUP_WAIT_MINUTES_MIN = 15;
@@ -305,6 +308,20 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
 
     /** Default wake window: two hours after the scheduled time. */
     public static final int PICKUP_WAIT_MINUTES_DEFAULT = 120;
+
+    /** Stored interval is minutes/hours inferred from divisibility. Existing alarms. */
+    public static final int REPEAT_INTERVAL_UNIT_LEGACY = 0;
+    public static final int REPEAT_INTERVAL_UNIT_MINUTES = 1;
+    public static final int REPEAT_INTERVAL_UNIT_HOURS = 2;
+    public static final int REPEAT_INTERVAL_UNIT_DAYS = 3;
+
+    public static final int INTERVAL_MINUTES_MIN = 1;
+    public static final int INTERVAL_MINUTES_MAX = 1440;
+    public static final int INTERVAL_HOURS_MIN = 1;
+    public static final int INTERVAL_HOURS_MAX = 168;
+    public static final int INTERVAL_DAYS_MIN = 1;
+    public static final int INTERVAL_DAYS_MAX = 365;
+    private static final int MINUTES_PER_DAY = 24 * 60;
     private static final int ALARM_JOIN_INSTANCE_COLUMN_COUNT = INSTANCE_SNOOZE_COUNT_INDEX + 1;
     // Public fields
     public long id;
@@ -343,6 +360,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     public String wifiCondition;
     public String wifiAction;
     public int repeatIntervalMinutes;
+    /** See {@link #REPEAT_INTERVAL_UNIT_LEGACY} and the other unit constants. */
+    public int repeatIntervalUnit;
     public int repeatMaxCount;
     public int intervalFireCount;
     public int exchangeStatus;
@@ -395,6 +414,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.wifiCondition = WIFI_CONDITION_PRESENT;
         this.wifiAction = WIFI_ACTION_ENABLE;
         this.repeatIntervalMinutes = 0;
+        this.repeatIntervalUnit = REPEAT_INTERVAL_UNIT_LEGACY;
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
@@ -446,6 +466,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.wifiCondition = WIFI_CONDITION_PRESENT;
         this.wifiAction = WIFI_ACTION_ENABLE;
         this.repeatIntervalMinutes = 0;
+        this.repeatIntervalUnit = REPEAT_INTERVAL_UNIT_LEGACY;
         this.repeatMaxCount = 0;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
@@ -491,6 +512,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.wifiCondition = original.wifiCondition;
         this.wifiAction = original.wifiAction;
         this.repeatIntervalMinutes = original.repeatIntervalMinutes;
+        this.repeatIntervalUnit = original.repeatIntervalUnit;
         this.repeatMaxCount = original.repeatMaxCount;
         this.intervalFireCount = 0;
         this.exchangeStatus = EXCHANGE_NONE;
@@ -536,6 +558,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         wifiCondition = c.getString(WIFI_CONDITION_INDEX);
         wifiAction = c.getString(WIFI_ACTION_INDEX);
         repeatIntervalMinutes = c.getInt(REPEAT_INTERVAL_MINUTES_INDEX);
+        repeatIntervalUnit = c.getInt(REPEAT_INTERVAL_UNIT_INDEX);
         repeatMaxCount = c.getInt(REPEAT_MAX_COUNT_INDEX);
         intervalFireCount = c.getInt(INTERVAL_FIRE_COUNT_INDEX);
         exchangeStatus = c.getInt(EXCHANGE_STATUS_INDEX);
@@ -593,6 +616,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         wifiCondition = p.readString();
         wifiAction = p.readString();
         repeatIntervalMinutes = p.readInt();
+        repeatIntervalUnit = p.readInt();
         repeatMaxCount = p.readInt();
         intervalFireCount = p.readInt();
         exchangeStatus = p.readInt();
@@ -639,6 +663,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         values.put(WIFI_CONDITION, wifiCondition);
         values.put(WIFI_ACTION, wifiAction);
         values.put(REPEAT_INTERVAL_MINUTES, repeatIntervalMinutes);
+        values.put(REPEAT_INTERVAL_UNIT, repeatIntervalUnit);
         values.put(REPEAT_MAX_COUNT, repeatMaxCount);
         values.put(INTERVAL_FIRE_COUNT, intervalFireCount);
         values.put(EXCHANGE_STATUS, exchangeStatus);
@@ -691,6 +716,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         p.writeString(wifiCondition);
         p.writeString(wifiAction);
         p.writeInt(repeatIntervalMinutes);
+        p.writeInt(repeatIntervalUnit);
         p.writeInt(repeatMaxCount);
         p.writeInt(intervalFireCount);
         p.writeInt(exchangeStatus);
@@ -877,6 +903,22 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     }
 
     /**
+     * @return the interval unit, inferring hours or minutes for alarms saved before the unit
+     * existed. Days are never inferred, so 24 hours stays distinct from 1 day.
+     */
+    public int effectiveRepeatIntervalUnit() {
+        if (repeatIntervalUnit == REPEAT_INTERVAL_UNIT_MINUTES
+            || repeatIntervalUnit == REPEAT_INTERVAL_UNIT_HOURS
+            || repeatIntervalUnit == REPEAT_INTERVAL_UNIT_DAYS) {
+            return repeatIntervalUnit;
+        }
+        if (repeatIntervalMinutes >= 60 && repeatIntervalMinutes % 60 == 0) {
+            return REPEAT_INTERVAL_UNIT_HOURS;
+        }
+        return REPEAT_INTERVAL_UNIT_MINUTES;
+    }
+
+    /**
      * @return {@code true} if this alarm recurs via weekdays or an interval.
      */
     public boolean isRecurring() {
@@ -969,6 +1011,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             || pauseStartDate != other.pauseStartDate
             || pauseEndDate != other.pauseEndDate
             || repeatIntervalMinutes != other.repeatIntervalMinutes
+            || repeatIntervalUnit != other.repeatIntervalUnit
             || repeatMaxCount != other.repeatMaxCount;
     }
 
@@ -1176,7 +1219,8 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
      *
      * @return a {@link Calendar} instance representing the next valid alarm time.
      * <p>- For interval alarms: a future calendar start date (when set) at the configured
-     * hour/minute for the first fire; subsequent fires advance by {@code repeatIntervalMinutes}.</p>
+     * hour/minute for the first fire; subsequent fires advance by {@code repeatIntervalMinutes},
+     * or by whole calendar days when the unit is days.</p>
      * <p>- For weekday-repeating alarms: the next valid day of the week at the configured hour/minute.</p>
      * <p>- For one-time alarms: the configured date and time, or the following day if the
      * specified time has already passed relative to {@code currentTime}.</p>
@@ -1220,7 +1264,12 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
                 return firstOccurrence;
             }
 
-            nextInstanceTime.add(Calendar.MINUTE, Math.max(1, repeatIntervalMinutes));
+            if (effectiveRepeatIntervalUnit() == REPEAT_INTERVAL_UNIT_DAYS) {
+                final int days = Math.max(INTERVAL_DAYS_MIN, repeatIntervalMinutes / MINUTES_PER_DAY);
+                nextInstanceTime.add(Calendar.DAY_OF_YEAR, days);
+            } else {
+                nextInstanceTime.add(Calendar.MINUTE, Math.max(1, repeatIntervalMinutes));
+            }
             return nextInstanceTime;
         }
 
@@ -1445,6 +1494,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             ", wifiCondition='" + wifiCondition + '\'' +
             ", wifiAction='" + wifiAction + '\'' +
             ", repeatIntervalMinutes=" + repeatIntervalMinutes +
+            ", repeatIntervalUnit=" + repeatIntervalUnit +
             ", repeatMaxCount=" + repeatMaxCount +
             ", intervalFireCount=" + intervalFireCount +
             ", exchangeStatus=" + exchangeStatus +
