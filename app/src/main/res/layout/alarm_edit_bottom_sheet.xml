@@ -25,11 +25,29 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/edit_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
+                android:minHeight="48dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="10dp"
+                android:drawableStart="@drawable/ic_label"
+                android:drawablePadding="10dp"
+                android:drawableTint="?attr/colorOnSurfaceVariant"
+                android:gravity="center_vertical"
+                android:focusable="true"
+                android:text="@string/add_label"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
             <com.best.deskclock.uicomponents.TextTime
                 android:id="@+id/digital_clock"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="14dp"
+                android:layout_marginTop="4dp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:gravity="start|center_vertical"
@@ -40,7 +58,7 @@
                 android:focusable="true"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toStartOf="@id/schedule_alarm_layout"
-                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/edit_label"
                 tools:text="08:30" />
 
             <LinearLayout
@@ -308,23 +326,6 @@
             </LinearLayout>
 
             <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/edit_label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="10dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="10dp"
-                android:drawableStart="@drawable/ic_label"
-                android:drawablePadding="10dp"
-                android:drawableTint="?attr/colorOnSurfaceVariant"
-                android:gravity="center_vertical"
-                android:focusable="true"
-                android:text="@string/add_label"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/pause_alarm_layout" />
-
-            <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/choose_ringtone"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
@@ -340,7 +341,7 @@
                 android:marqueeRepeatLimit="marquee_forever"
                 android:scrollHorizontally="true"
                 android:singleLine="true"
-                app:layout_constraintTop_toBottomOf="@id/edit_label"
+                app:layout_constraintTop_toBottomOf="@id/pause_alarm_layout"
                 tools:text="Standard (Hassium)" />
 
             <com.google.android.material.checkbox.MaterialCheckBox
