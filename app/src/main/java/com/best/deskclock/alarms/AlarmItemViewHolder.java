@@ -268,6 +268,11 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         this.mItemPosition = position;
         this.mTotalCount = totalCount;
 
+        if (mItemHolder != null && mItemHolder.lingeringAtTop) {
+            itemView.setBackground(lingeringCardBackground(itemView.getContext(), position, totalCount));
+            return;
+        }
+
         Drawable.ConstantState bgState;
 
         if (mAdapter.isUseExpressiveBackground()) {
@@ -288,6 +293,23 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         if (bgState != null) {
             itemView.setBackground(bgState.newDrawable());
         }
+    }
+
+    /** Tints a card that is only still at the top because it rang a moment ago. */
+    private Drawable lingeringCardBackground(Context context, int position, int totalCount) {
+        final int color = MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorPrimaryContainer, Color.TRANSPARENT);
+        final Drawable card;
+        if (!mAdapter.isUseExpressiveBackground() || totalCount <= 1) {
+            card = ThemeUtils.expressiveCardBackgroundWithColor(context, 0, 1, color);
+        } else if (position == 0) {
+            card = ThemeUtils.expressiveCardBackgroundWithColor(context, 0, 3, color);
+        } else if (position == totalCount - 1) {
+            card = ThemeUtils.expressiveCardBackgroundWithColor(context, 2, 3, color);
+        } else {
+            card = ThemeUtils.expressiveCardBackgroundWithColor(context, 1, 3, color);
+        }
+        return ThemeUtils.rippleDrawable(context, card);
     }
 
     private void bindAlarmLabel(Context context, Alarm alarm) {

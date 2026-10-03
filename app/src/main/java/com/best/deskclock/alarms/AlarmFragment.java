@@ -1002,6 +1002,7 @@ public final class AlarmFragment extends DeskClockFragment
         }
 
         updateFilterResetVisibility();
+        markLingeringAtTop(filtered);
         setAdapterItems(filtered, SystemClock.elapsedRealtime());
     }
 
@@ -1049,6 +1050,13 @@ public final class AlarmFragment extends DeskClockFragment
         }
         return instance.mAlarmState == AlarmInstance.FIRED_STATE
             || instance.mAlarmState == AlarmInstance.SNOOZE_STATE;
+    }
+
+    /** Marks alarms that remain pinned at the top after they have already rung. */
+    private void markLingeringAtTop(List<AlarmItemHolder> holders) {
+        for (AlarmItemHolder holder : holders) {
+            holder.lingeringAtTop = recentTopRank(holder.item.id) > 0;
+        }
     }
 
     /** Newest pin has the highest rank. Expired and unknown ids rank as zero. */

@@ -13,6 +13,8 @@ public class AlarmItemHolder {
 
     public final Alarm item;
     public final long itemId;
+    /** Stays at the top for a few minutes after it has already rung. */
+    public boolean lingeringAtTop;
     private final AlarmTimeClickHandler mAlarmTimeClickHandler;
     private final AlarmInstance mAlarmInstance;
 
