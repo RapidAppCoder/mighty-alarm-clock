@@ -199,8 +199,14 @@ public final class AlarmFragment extends DeskClockFragment
     private static final long RECENT_TOP_HOLD_MS = 3 * 60 * 1000L;
     /** Alarm ids pinned to the top, oldest pin first. A fresh pin is moved to the end. */
     private final LinkedHashMap<Long, Long> mRecentTopExpiry = new LinkedHashMap<>();
+    /** Subset of {@link #mRecentTopExpiry} that should use the overdue highlight color. */
+    private final Set<Long> mRecentTopHighlightIds = new HashSet<>();
     /** Soonest alarm plus any firing or snoozing alarm, from the previous chronological sort. */
     private final Set<Long> mPreviousImminentIds = new HashSet<>();
+    /** List head from the previous {@link #sortByNextAlarmTime} pass (natural order, no pins). */
+    private Long mPreviousTopAlarmId = null;
+    /** Firing or snoozing alarms from the previous {@link #sortByNextAlarmTime} pass. */
+    private final Set<Long> mPreviousFiringOrSnoozedIds = new HashSet<>();
     /** Spinner sentinel: show every alarm regardless of tags. */
     private static final long FILTER_TAG_ALL = Tag.INVALID_ID;
     /** Spinner sentinel: show only alarms that have no tags assigned. */
@@ -995,7 +1001,7 @@ public final class AlarmFragment extends DeskClockFragment
             case 1 -> filtered.sort((a, b) -> Integer.compare(b.item.ringCount, a.item.ringCount));
             case 2 -> filtered.sort((a, b) -> Long.compare(b.item.createdAt, a.item.createdAt));
             case 3 -> filtered.sort((a, b) -> Long.compare(b.item.updatedAt, a.item.updatedAt));
-            case 4 -> sortByNextAlarmTime(filtered, !usesChronologicalBaseSort());
+            case 4 -> sortByNextAlarmTime(filtered, false);
             default -> {
                 // Keep the order computed in onLoadFinished (respects the user's alarm sort preference).
             }
@@ -1052,10 +1058,11 @@ public final class AlarmFragment extends DeskClockFragment
             || instance.mAlarmState == AlarmInstance.SNOOZE_STATE;
     }
 
-    /** Marks alarms that remain pinned at the top after they have already rung. */
+    /** Marks alarms pinned at the top whose scheduled time is already due. */
     private void markLingeringAtTop(List<AlarmItemHolder> holders) {
         for (AlarmItemHolder holder : holders) {
-            holder.lingeringAtTop = recentTopRank(holder.item.id) > 0;
+            holder.lingeringAtTop = mRecentTopHighlightIds.contains(holder.item.id)
+                && recentTopRank(holder.item.id) > 0;
         }
     }
 
@@ -1076,28 +1083,76 @@ public final class AlarmFragment extends DeskClockFragment
     }
 
     private void noteImminentAndPinDropped(List<AlarmItemHolder> naturalOrder, long nowMs) {
-        mRecentTopExpiry.entrySet().removeIf(entry -> entry.getValue() <= nowMs);
+        mRecentTopExpiry.entrySet().removeIf(entry -> {
+            if (entry.getValue() <= nowMs) {
+                mRecentTopHighlightIds.remove(entry.getKey());
+                return true;
+            }
+            return false;
+        });
+
+        final Calendar now = Calendar.getInstance();
+        now.setTimeInMillis(nowMs);
 
         final Set<Long> present = new HashSet<>();
         final Set<Long> imminent = new HashSet<>();
+        final Set<Long> firingOrSnoozed = new HashSet<>();
         for (AlarmItemHolder holder : naturalOrder) {
             present.add(holder.item.id);
             if (isFiringOrSnoozed(holder)) {
                 imminent.add(holder.item.id);
+                firingOrSnoozed.add(holder.item.id);
             }
         }
-        if (!naturalOrder.isEmpty()) {
-            imminent.add(naturalOrder.get(0).item.id);
+        final Long currentTopId = naturalOrder.isEmpty() ? null : naturalOrder.get(0).item.id;
+        if (currentTopId != null) {
+            imminent.add(currentTopId);
         }
+
         for (Long id : mPreviousImminentIds) {
-            if (present.contains(id) && !imminent.contains(id)) {
-                mRecentTopExpiry.remove(id);
-                mRecentTopExpiry.put(id, nowMs + RECENT_TOP_HOLD_MS);
+            if (!present.contains(id) || imminent.contains(id)) {
+                continue;
+            }
+            final AlarmItemHolder holder = findHolderByAlarmId(naturalOrder, id);
+            if (holder == null) {
+                continue;
+            }
+            if (mPreviousFiringOrSnoozedIds.contains(id)) {
+                // Finished ringing or snoozing — keep at the top briefly, but not as "overdue".
+                pinRecentTop(id, nowMs, false);
+            } else if (id.equals(mPreviousTopAlarmId) && nextAlarmMillis(holder, now) <= nowMs) {
+                // Was the soonest alarm and its scheduled time has passed.
+                pinRecentTop(id, nowMs, true);
             }
         }
+
         mRecentTopExpiry.keySet().retainAll(present);
+        mRecentTopHighlightIds.retainAll(present);
+
         mPreviousImminentIds.clear();
         mPreviousImminentIds.addAll(imminent);
+        mPreviousTopAlarmId = currentTopId;
+        mPreviousFiringOrSnoozedIds.clear();
+        mPreviousFiringOrSnoozedIds.addAll(firingOrSnoozed);
+    }
+
+    private static AlarmItemHolder findHolderByAlarmId(List<AlarmItemHolder> holders, long alarmId) {
+        for (AlarmItemHolder holder : holders) {
+            if (holder.item.id == alarmId) {
+                return holder;
+            }
+        }
+        return null;
+    }
+
+    private void pinRecentTop(long alarmId, long nowMs, boolean highlightAsOverdue) {
+        mRecentTopExpiry.remove(alarmId);
+        mRecentTopExpiry.put(alarmId, nowMs + RECENT_TOP_HOLD_MS);
+        if (highlightAsOverdue) {
+            mRecentTopHighlightIds.add(alarmId);
+        } else {
+            mRecentTopHighlightIds.remove(alarmId);
+        }
     }
 
     private String tagNamesForAlarm(long alarmId) {
