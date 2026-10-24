@@ -102,6 +102,7 @@ import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
+import com.best.deskclock.utils.VolumeCrescendoDurationSteps;
 import com.best.deskclock.utils.WidgetUtils;
 import com.best.deskclock.widgets.DigitalAppWidgetProvider;
 import com.best.deskclock.widgets.NextAlarmAppWidgetProvider;
@@ -312,6 +313,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         bindDeleteOccasionalAlarmAfterUse();
         bindAutoSilenceValue();
         bindSnoozeDurationValue();
+        bindWakeWindowSection();
         bindMissedAlarmRepeatLimit();
         bindCrescendoDuration();
         bindAlarmVolume();
@@ -737,6 +739,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private void bindSnoozeDurationValue() {
         if (SettingsDAO.isPerAlarmSnoozeDurationDisabled(mPrefs)) {
             mBinding.snoozeDurationLayout.setVisibility(GONE);
+            bindSnoozeExtendSection();
             return;
         }
 
@@ -772,6 +775,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         };
 
         mBinding.snoozeDurationLayout.setOnClickListener(openAlarmSnoozeDurationFragment);
+        bindSnoozeExtendSection();
     }
 
     private void bindMissedAlarmRepeatLimit() {
@@ -819,25 +823,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.crescendoDurationTitle.setTypeface(mGeneralTypeface);
         mBinding.crescendoDurationValue.setTypeface(mGeneralTypeface);
 
-        int crescendoDuration = mAlarm.crescendoDuration;
-
-        if (crescendoDuration == DEFAULT_VOLUME_CRESCENDO_DURATION) {
-            mBinding.crescendoDurationValue.setText(getString(R.string.label_off));
-        } else {
-            int m = crescendoDuration / 60;
-            int s = crescendoDuration % 60;
-
-            if (m > 0 && s > 0) {
-                String minutesString = getResources().getQuantityString(R.plurals.minutes_short, m, m);
-                String secondsString = s + " " + getString(R.string.seconds_label);
-                mBinding.crescendoDurationValue.setText(String.format("%s %s", minutesString, secondsString));
-            } else if (m > 0) {
-                mBinding.crescendoDurationValue.setText(getResources().getQuantityString(R.plurals.minutes_short, m, m));
-            } else {
-                String secondsString = s + " " + getString(R.string.seconds_label);
-                mBinding.crescendoDurationValue.setText(secondsString);
-            }
-        }
+        mBinding.crescendoDurationValue.setText(
+            VolumeCrescendoDurationSteps.formatDuration(requireContext(), mAlarm.crescendoDuration));
 
         mBinding.crescendoDurationLayout.setVisibility(VISIBLE);
 
@@ -897,8 +884,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     /**
      * Populates {@code mighty_features_container} (a plain vertical LinearLayout placed at the
      * bottom of the alarm edit bottom sheet's scroll content) with the controls for the "Mighty"
-     * per-alarm features: progressive snooze extension, the Wi-Fi enable/disable rule, and the
-     * "move to exchange folder" action.
+     * per-alarm features: the Wi-Fi enable/disable rule, and the "move to exchange folder" action.
+     * Snooze extension and wake window are bound next to snooze duration in the main alarm settings group.
      *
      * <p>These controls are built programmatically (rather than declared in the XML layout and
      * exposed via ViewBinding) because their content is dynamic and/or numerous small pieces
@@ -908,14 +895,14 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.mightyFeaturesContainer.removeAllViews();
 
         bindTagsSection();
-        bindWakeWindowSection();
-        bindSnoozeExtendSection();
         bindWifiRuleSection();
         bindExchangeSection();
     }
 
     private void bindWakeWindowSection() {
-        mBinding.mightyFeaturesContainer.addView(createSectionHeader(getString(R.string.mighty_wake_window_title)));
+        mBinding.wakeWindowContainer.removeAllViews();
+
+        mBinding.wakeWindowContainer.addView(createSectionHeader(getString(R.string.mighty_wake_window_title)));
 
         final TextView summary = new TextView(requireContext());
         summary.setText(getString(R.string.mighty_wake_window_summary));
@@ -926,7 +913,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         summaryParams.setMargins(paddingH, 0, paddingH, (int) dpToPx(4, mDisplayMetrics));
         summary.setLayoutParams(summaryParams);
-        mBinding.mightyFeaturesContainer.addView(summary);
+        mBinding.wakeWindowContainer.addView(summary);
 
         final LinearLayout controlsContainer = new LinearLayout(requireContext());
         controlsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -953,8 +940,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 Utils.performHapticFeedback(buttonView, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
             });
 
-        mBinding.mightyFeaturesContainer.addView(enabledSwitch);
-        mBinding.mightyFeaturesContainer.addView(controlsContainer);
+        mBinding.wakeWindowContainer.addView(enabledSwitch);
+        mBinding.wakeWindowContainer.addView(controlsContainer);
     }
 
     private String formatWakeWindowLength(int minutes) {
@@ -1424,7 +1411,16 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindSnoozeExtendSection() {
-        mBinding.mightyFeaturesContainer.addView(createSectionHeader(getString(R.string.mighty_snooze_extend_title)));
+        mBinding.snoozeExtendContainer.removeAllViews();
+
+        if (SettingsDAO.isPerAlarmSnoozeDurationDisabled(mPrefs)
+            || mAlarm.snoozeDuration == ALARM_SNOOZE_DURATION_DISABLED) {
+            mBinding.snoozeExtendContainer.setVisibility(GONE);
+            return;
+        }
+
+        mBinding.snoozeExtendContainer.setVisibility(VISIBLE);
+        mBinding.snoozeExtendContainer.addView(createSectionHeader(getString(R.string.mighty_snooze_extend_title)));
 
         final LinearLayout controlsContainer = new LinearLayout(requireContext());
         controlsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -1456,8 +1452,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 Utils.performHapticFeedback(buttonView, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
             });
 
-        mBinding.mightyFeaturesContainer.addView(enabledSwitch);
-        mBinding.mightyFeaturesContainer.addView(controlsContainer);
+        mBinding.snoozeExtendContainer.addView(enabledSwitch);
+        mBinding.snoozeExtendContainer.addView(controlsContainer);
     }
 
     private void bindWifiRuleSection() {
@@ -2234,6 +2230,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         applyExpressiveBackgroundsToGroup(
             mBinding.autoSilenceDurationLayout,
             mBinding.snoozeDurationLayout,
+            mBinding.snoozeExtendContainer,
+            mBinding.wakeWindowContainer,
             mBinding.missedAlarmRepeatLimitLayout,
             mBinding.crescendoDurationLayout,
             mBinding.alarmVolumeLayout
@@ -2255,6 +2253,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         applyExpressiveBackgroundsToGroup(
             mBinding.autoSilenceDurationLayout,
             mBinding.snoozeDurationLayout,
+            mBinding.snoozeExtendContainer,
+            mBinding.wakeWindowContainer,
             mBinding.missedAlarmRepeatLimitLayout,
             mBinding.crescendoDurationLayout,
             mBinding.alarmVolumeLayout

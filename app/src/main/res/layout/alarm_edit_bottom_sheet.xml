@@ -509,13 +509,33 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/snooze_extend_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                app:layout_constraintTop_toBottomOf="@id/snooze_duration_layout" />
+
+            <LinearLayout
+                android:id="@+id/wake_window_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                app:layout_constraintTop_toBottomOf="@id/snooze_extend_container" />
+
+            <LinearLayout
                 android:id="@+id/missed_alarm_repeat_limit_layout"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginHorizontal="10dp"
                 android:layout_marginTop="2dp"
                 android:paddingHorizontal="10dp"
-                app:layout_constraintTop_toBottomOf="@id/snooze_duration_layout">
+                app:layout_constraintTop_toBottomOf="@id/wake_window_container">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/missed_alarm_repeat_limit_title"
@@ -614,7 +634,7 @@
 
             </LinearLayout>
 
-            <!-- Section for the "Mighty" per-alarm features (snooze extension, Wi-Fi rule,
+            <!-- Section for the "Mighty" per-alarm features (Wi-Fi rule, tags, wake window,
                  move to exchange folder). Populated programmatically since these controls are
                  dynamic (e.g. the list of exchange folders, the list of tags). -->
             <LinearLayout
