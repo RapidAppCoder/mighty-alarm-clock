@@ -1,0 +1,9 @@
+Alarm editor: save/discard, clearer repeat controls, longer titles.
+Wake window: ring only after motion/use, or after a deadline.
+List: next ring time, recent alarms stay on top briefly, repeat icon.
+Search: history with delete, also matches category names.
+Exchange: inbox for imports, rename folders, moved/accepted labels.
+Tags: create, color, and delete from the assign dialog.
+Stats & event log with time filters and jump to alarm.
+Shake intensity test; smoother volume crescendo and timer progress.
+New alarms default to one-time (no repeat, no wake window).

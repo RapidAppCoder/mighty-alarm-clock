@@ -1,0 +1,9 @@
+Wecker-Editor: Speichern/Verwerfen, klarere Wiederholung, längere Titel.
+Weckfenster: klingelt erst bei Bewegung/Nutzung oder nach Frist.
+Liste: nächste Klingelzeit, kürzlich aktive Wecker kurz oben, Repeat-Symbol.
+Suche: Verlauf mit Löschen, findet auch Kategorienamen.
+Austausch: Inbox für Imports, Ordner umbenennen, Verschoben/Angenommen.
+Tags: Anlegen, Einfärben und Löschen im Zuweisen-Dialog.
+Statistik & Ereignisprotokoll mit Zeitraumfilter und Sprung zum Wecker.
+Schüttel-Intensität testen; flüssigeres Lautstärke-Crescendo und Timer.
+Neue Wecker standardmäßig einmalig (ohne Wiederholung, ohne Weckfenster).
