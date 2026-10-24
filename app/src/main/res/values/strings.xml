@@ -1316,6 +1316,16 @@
     <string name="shake_action_title">Device shake action</string>
     <!-- Setting title for the shake intensity setting. -->
     <string name="shake_intensity_title">Shake intensity</string>
+    <string name="shake_intensity_test">Test shake</string>
+    <string name="shake_intensity_test_listening">Shake the device now…</string>
+    <string name="shake_intensity_test_success">Shake detected — this intensity is enough.</string>
+    <string name="shake_intensity_test_cancel">Cancel test</string>
+    <string name="shake_intensity_test_timeout">No shake detected. Lower the intensity or try again.</string>
+    <plurals name="shake_intensity_test_detected_count">
+        <item quantity="one">Test active — %d shake detected</item>
+        <item quantity="other">Test active — %d shakes detected</item>
+    </plurals>
+    <string name="sensor_unavailable_message">No motion sensor is available on this device.</string>
     <!-- Strings for notification channel. -->
     <string name="foreground_service_channel">Foreground notification</string>
     <string name="foreground_service_message">Running in the background</string>

@@ -44,6 +44,7 @@ import com.best.deskclock.provider.EventLogStore;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.ShakeIntensitySensor;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -256,64 +257,22 @@ public class AlarmService extends Service {
     };
 
     private int mShakeAction;
+    private final ShakeIntensitySensor mShakeIntensitySensor =
+        new ShakeIntensitySensor(0, () -> handleAction(mShakeAction));
     private final ResettableSensorEventListener mShakeListener = new ResettableSensorEventListener() {
-        private static final int BUFFER = 5;
-        private final float[] gravity = new float[3];
-        private float average = 0;
-        private int fill = 0;
-        private boolean mStopped;
-        private boolean mInitialized = false;
-
         @Override
         public void onAccuracyChanged(Sensor sensor, int acc) {
         }
 
         @Override
         public void reset() {
-            mStopped = false;
-            mInitialized = false;
-            average = 0;
-            fill = 0;
-            Arrays.fill(gravity, 0f);
+            mShakeIntensitySensor.reset();
         }
 
+        @Override
         public void onSensorChanged(SensorEvent event) {
-            if (mStopped) {
-                return;
-            }
-
-            // On the first pass, capture the actual gravity and ignore the calculation.
-            if (!mInitialized) {
-                gravity[0] = event.values[0];
-                gravity[1] = event.values[1];
-                gravity[2] = event.values[2];
-                mInitialized = true;
-                return;
-            }
-
-            final float alpha = 0.8F;
-
-            for (int i = 0; i < 3; i++) {
-                gravity[i] = alpha * gravity[i] + (1 - alpha) * event.values[i];
-            }
-
-            float x = event.values[0] - gravity[0];
-            float y = event.values[1] - gravity[1];
-            float z = event.values[2] - gravity[2];
-
-            float sensitivity = SettingsDAO.getShakeIntensity(mPrefs);
-
-            if (fill <= BUFFER) {
-                average += Math.abs(x) + Math.abs(y) + Math.abs(z);
-                fill++;
-            } else {
-                if (average / BUFFER >= sensitivity) {
-                    mStopped = true;
-                    handleAction(mShakeAction);
-                }
-                average = 0;
-                fill = 0;
-            }
+            mShakeIntensitySensor.setSensitivityThreshold(SettingsDAO.getShakeIntensity(mPrefs));
+            mShakeIntensitySensor.onSensorChanged(event);
         }
     };
 

@@ -12,10 +12,14 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -32,7 +36,10 @@ import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.databinding.SettingsPreferenceSliderLayoutBinding;
 import com.best.deskclock.ringtone.RingtonePreviewKlaxon;
+import com.best.deskclock.uicomponents.toast.CustomToast;
 import com.best.deskclock.utils.RingtoneUtils;
+import com.best.deskclock.utils.ShakeIntensitySensor;
+import com.best.deskclock.utils.ShakeTestBeepPlayer;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.WidgetUtils;
 import com.google.android.material.color.MaterialColors;
@@ -67,9 +74,17 @@ public class CustomSliderPreference extends Preference {
     private final SharedPreferences mPrefs;
     private final Typeface mBoldTypeface;
 
+    private static final long SHAKE_TEST_TIMEOUT_MS = 15_000L;
     private final Handler mRingtoneHandler = new Handler(Looper.getMainLooper());
     private Runnable mRingtoneStopRunnable;
     private boolean mIsPreviewPlaying = false;
+
+    private SensorManager mSensorManager;
+    private ShakeIntensitySensor mShakeTestSensor;
+    private ShakeTestBeepPlayer mShakeTestBeepPlayer;
+    private int mShakeTestDetectionCount;
+    private boolean mIsShakeTestRunning;
+    private final Runnable mShakeTestTimeoutRunnable = this::onShakeTestTimeout;
 
     public CustomSliderPreference(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -116,7 +131,12 @@ public class CustomSliderPreference extends Preference {
             updateResetButtonStates();
         });
 
+        configureShakeIntensityTest();
+
         mBinding.slider.addOnChangeListener((slider, progress, fromUser) -> {
+                if (fromUser && mIsShakeTestRunning && mShakeTestSensor != null) {
+                mShakeTestSensor.setSensitivityThreshold(slider.getValue());
+            }
             if (fromUser) {
                 updateSliderSummary(mBinding.summary, (int) progress);
                 updateSliderButtonStates();
@@ -620,6 +640,160 @@ public class CustomSliderPreference extends Preference {
         RingtonePreviewKlaxon.stopListeningToPreferences();
 
         mIsPreviewPlaying = false;
+    }
+
+    /**
+     * Stops an in-progress shake-intensity test, if any.
+     */
+    public void stopShakeIntensityTest() {
+        if (!mIsShakeTestRunning) {
+            return;
+        }
+
+        stopShakeIntensityTestInternal();
+    }
+
+    private void configureShakeIntensityTest() {
+        if (!isShakeIntensityPreference() && !isTimerShakeIntensityPreference()) {
+            mBinding.testShakeIntensity.setVisibility(View.GONE);
+            return;
+        }
+
+        mBinding.testShakeIntensity.setVisibility(View.VISIBLE);
+        mBinding.testShakeIntensity.setTypeface(mBoldTypeface);
+        updateShakeTestButtonLabel();
+
+        mBinding.testShakeIntensity.setOnClickListener(v -> {
+            if (mIsShakeTestRunning) {
+                stopShakeIntensityTestInternal();
+            } else {
+                startShakeIntensityTest();
+            }
+        });
+    }
+
+    private void startShakeIntensityTest() {
+        if (mSensorManager == null) {
+            mSensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        }
+
+        Sensor accelerometer = mSensorManager != null
+            ? mSensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            : null;
+        if (accelerometer == null) {
+            CustomToast.show(getContext(), R.string.sensor_unavailable_message);
+            return;
+        }
+
+        if (mShakeTestSensor == null) {
+            mShakeTestSensor = new ShakeIntensitySensor(0, this::onShakeTestDetected);
+        }
+
+        if (mShakeTestBeepPlayer == null) {
+            mShakeTestBeepPlayer = new ShakeTestBeepPlayer();
+        }
+        mShakeTestBeepPlayer.prepare();
+
+        mShakeTestDetectionCount = 0;
+        mShakeTestSensor.setSensitivityThreshold(mBinding.slider.getValue());
+        mShakeTestSensor.reset();
+
+        mSensorManager.registerListener(
+            mShakeTestSensor,
+            accelerometer,
+            SensorManager.SENSOR_DELAY_GAME,
+            50 * 1000);
+
+        mIsShakeTestRunning = true;
+        updateShakeTestButtonLabel();
+        mBinding.summary.setText(R.string.shake_intensity_test_listening);
+        CustomToast.show(getContext(), R.string.shake_intensity_test_listening);
+        mRingtoneHandler.removeCallbacks(mShakeTestTimeoutRunnable);
+        mRingtoneHandler.postDelayed(mShakeTestTimeoutRunnable, SHAKE_TEST_TIMEOUT_MS);
+    }
+
+    private void onShakeTestDetected() {
+        if (!mIsShakeTestRunning) {
+            return;
+        }
+
+        mRingtoneHandler.post(() -> {
+            if (!mIsShakeTestRunning) {
+                return;
+            }
+
+            mShakeTestDetectionCount++;
+            updateShakeTestProgressSummary();
+            if (mShakeTestBeepPlayer != null) {
+                mShakeTestBeepPlayer.play();
+            }
+            if (mBinding != null) {
+                mBinding.getRoot().performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+            }
+            if (mShakeTestSensor != null) {
+                mShakeTestSensor.reset();
+            }
+        });
+    }
+
+    private void updateShakeTestProgressSummary() {
+        if (mBinding == null) {
+            return;
+        }
+
+        mBinding.summary.setText(getContext().getResources().getQuantityString(
+            R.plurals.shake_intensity_test_detected_count, mShakeTestDetectionCount, mShakeTestDetectionCount));
+    }
+
+    private void onShakeTestTimeout() {
+        if (!mIsShakeTestRunning) {
+            return;
+        }
+
+        final int detectionCount = mShakeTestDetectionCount;
+        stopShakeIntensityTestInternal();
+        if (detectionCount == 0) {
+            CustomToast.show(getContext(), R.string.shake_intensity_test_timeout);
+        }
+    }
+
+    private void stopShakeIntensityTestInternal() {
+        mRingtoneHandler.removeCallbacks(mShakeTestTimeoutRunnable);
+
+        if (mSensorManager != null && mShakeTestSensor != null) {
+            mSensorManager.unregisterListener(mShakeTestSensor);
+        }
+
+        if (mShakeTestBeepPlayer != null) {
+            mShakeTestBeepPlayer.release();
+        }
+
+        mIsShakeTestRunning = false;
+        updateShakeTestButtonLabel();
+
+        if (mBinding != null) {
+            updateSliderSummary(mBinding.summary, (int) mBinding.slider.getValue());
+        }
+    }
+
+    private void updateShakeTestButtonLabel() {
+        if (mBinding == null) {
+            return;
+        }
+
+        int labelRes = mIsShakeTestRunning
+            ? R.string.shake_intensity_test_cancel
+            : R.string.shake_intensity_test;
+        mBinding.testShakeIntensity.setText(labelRes);
+
+        boolean enabled = isEnabled();
+        mBinding.testShakeIntensity.setEnabled(enabled);
+
+        int color = enabled
+            ? MaterialColors.getColor(getContext(), androidx.appcompat.R.attr.colorPrimary, Color.BLACK)
+            : ContextCompat.getColor(getContext(), R.color.colorDisabled);
+        mBinding.testShakeIntensity.setTextColor(color);
+        TextViewCompat.setCompoundDrawableTintList(mBinding.testShakeIntensity, ColorStateList.valueOf(color));
     }
 
 }

@@ -240,6 +240,10 @@ public class TimerSettingsFragment extends ScreenFragment
 
         stopRingtonePreview();
 
+        if (mTimerShakeIntensityPref != null) {
+            mTimerShakeIntensityPref.stopShakeIntensityTest();
+        }
+
         if (mIsAlarmTabHidden && mAudioDeviceCallback != null) {
             mAudioManager.unregisterAudioDeviceCallback(mAudioDeviceCallback);
             mAudioDeviceCallback = null;

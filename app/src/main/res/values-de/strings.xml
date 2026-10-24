@@ -422,6 +422,16 @@
     <string name="display_ringtone_title">Name des Wecktons anzeigen</string>
     <string name="alarm_flash">LED-Blitzlicht</string>
     <string name="shake_intensity_title">Intensität des Schüttelns</string>
+    <string name="shake_intensity_test">Schütteln testen</string>
+    <string name="shake_intensity_test_listening">Gerät jetzt schütteln …</string>
+    <string name="shake_intensity_test_success">Schütteln erkannt – diese Intensität reicht aus.</string>
+    <string name="shake_intensity_test_cancel">Test abbrechen</string>
+    <string name="shake_intensity_test_timeout">Kein Schütteln erkannt. Intensität verringern oder erneut versuchen.</string>
+    <plurals name="shake_intensity_test_detected_count">
+        <item quantity="one">Test läuft – %d Schütteln erkannt</item>
+        <item quantity="other">Test läuft – %d Schütteln erkannt</item>
+    </plurals>
+    <string name="sensor_unavailable_message">Auf diesem Gerät ist kein Bewegungssensor verfügbar.</string>
     <string name="settings_language_title">Sprache</string>
     <string name="settings_language_system">Systemsprache</string>
     <string name="settings_language_french">Französisch</string>

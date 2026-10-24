@@ -280,6 +280,10 @@ public class AlarmSettingsFragment extends ScreenFragment
 
         stopRingtonePreview();
 
+        if (mShakeIntensityPref != null) {
+            mShakeIntensityPref.stopShakeIntensityTest();
+        }
+
         if (mAudioDeviceCallback != null) {
             mAudioManager.unregisterAudioDeviceCallback(mAudioDeviceCallback);
             mAudioDeviceCallback = null;

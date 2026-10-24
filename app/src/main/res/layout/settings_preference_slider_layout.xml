@@ -120,6 +120,24 @@
                 android:textColor="?attr/colorAccent"
                 tools:textStyle="bold" />
 
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/test_shake_intensity"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackground"
+                android:drawableStart="@drawable/ic_sensor_high"
+                android:paddingStart="0dp"
+                android:paddingEnd="2dp"
+                android:drawablePadding="8dp"
+                android:drawableTint="?attr/colorAccent"
+                android:gravity="center_vertical"
+                android:text="@string/shake_intensity_test"
+                android:singleLine="true"
+                android:textColor="?attr/colorAccent"
+                android:visibility="gone"
+                tools:textStyle="bold"
+                tools:visibility="visible" />
+
         </LinearLayout>
 
     </LinearLayout>
