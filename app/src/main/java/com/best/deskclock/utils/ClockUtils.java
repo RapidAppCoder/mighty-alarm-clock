@@ -268,6 +268,16 @@ public class ClockUtils {
     }
 
     /**
+     * @return the current local time with seconds, using the device 12/24-hour preference.
+     */
+    public static String formatCurrentTimeWithSeconds(Context context) {
+        final Locale locale = Locale.getDefault();
+        final String skeleton = DateFormat.is24HourFormat(context) ? "Hms" : "hmsa";
+        final String pattern = DateFormat.getBestDateTimePattern(locale, skeleton);
+        return new SimpleDateFormat(pattern, locale).format(new Date());
+    }
+
+    /**
      * Clock views can call this to refresh their date.
      **/
     public static void updateDate(String dateSkeleton, String descriptionSkeleton, View clock, boolean isUppercase) {

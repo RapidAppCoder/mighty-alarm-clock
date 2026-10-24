@@ -28,6 +28,7 @@ import static com.best.deskclock.settings.PreferencesKeys.KEY_TAB_INDICATOR;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_TAB_TITLE_VISIBILITY;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_TAB_TO_DISPLAY;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_VIBRATIONS;
+import static com.best.deskclock.uidata.UiDataModel.Tab.ALARMS;
 import static com.best.deskclock.utils.AnimatorUtils.getScaleAnimator;
 import static com.best.deskclock.utils.NotificationUtils.EXTRA_UPDATE_ALARM_NOTIFICATIONS;
 import static com.best.deskclock.utils.WidgetUtils.EXTRA_UPDATE_WIDGETS;
@@ -89,6 +90,7 @@ import com.best.deskclock.uicomponents.pagetransformers.ZoomOutPageTransformer;
 import com.best.deskclock.uicomponents.toast.SnackbarManager;
 import com.best.deskclock.uidata.TabListener;
 import com.best.deskclock.uidata.UiDataModel;
+import com.best.deskclock.utils.ClockUtils;
 import com.best.deskclock.utils.InsetsUtils;
 import com.best.deskclock.utils.NotificationUtils;
 import com.best.deskclock.utils.PermissionUtils;
@@ -177,6 +179,23 @@ public class DeskClock extends BaseActivity implements FabContainer {
      * {@code true} when this activity instance already offered the exchange inbox after a scan.
      */
     private boolean mExchangeInboxHintShown = false;
+
+    /**
+     * Updates the alarm-tab toolbar title once per second while that tab is visible.
+     */
+    private final Runnable mAlarmTabClockUpdater = new Runnable() {
+        @Override
+        public void run() {
+            if (mBinding == null || !shouldShowAlarmTabClockInToolbar()) {
+                return;
+            }
+
+            updateAlarmTabToolbarTitle();
+
+            final long delay = SECOND_IN_MILLIS - (System.currentTimeMillis() % SECOND_IN_MILLIS);
+            mBinding.contentView.postDelayed(this, delay);
+        }
+    };
 
     /**
      * List of supported preference keys used to monitor UI and behavior changes within
@@ -312,6 +331,8 @@ public class DeskClock extends BaseActivity implements FabContainer {
         if (SettingsDAO.isForegroundServiceEnabled(mPrefs)) {
             ContextCompat.startForegroundService(this, new Intent(this, KeepAliveService.class));
         }
+
+        syncAlarmTabClockUpdater();
     }
 
     private void scanExchangeFolders(boolean promptIfInboxPending) {
@@ -331,6 +352,8 @@ public class DeskClock extends BaseActivity implements FabContainer {
 
     @Override
     protected void onPause() {
+        stopAlarmTabClockUpdater();
+
         super.onPause();
 
         UiDataModel.getUiDataModel().removeTabListener(mTabChangeWatcher);
@@ -346,6 +369,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
 
     @Override
     protected void onDestroy() {
+        stopAlarmTabClockUpdater();
         unregisterPrefListener();
 
         super.onDestroy();
@@ -951,9 +975,38 @@ public class DeskClock extends BaseActivity implements FabContainer {
         }
 
         if (mIsToolBarDisplayed) {
-            mBinding.toolbar.setTitle(selectedTab.getLabelResId());
+            if (selectedTab == ALARMS) {
+                updateAlarmTabToolbarTitle();
+                syncAlarmTabClockUpdater();
+            } else {
+                stopAlarmTabClockUpdater();
+                mBinding.toolbar.setTitle(selectedTab.getLabelResId());
+            }
         } else {
+            stopAlarmTabClockUpdater();
             mBinding.toolbar.setTitle(null);
+        }
+    }
+
+    private boolean shouldShowAlarmTabClockInToolbar() {
+        return mIsToolBarDisplayed && UiDataModel.getUiDataModel().getSelectedTab() == ALARMS;
+    }
+
+    private void updateAlarmTabToolbarTitle() {
+        final String time = ClockUtils.formatCurrentTimeWithSeconds(this);
+        mBinding.toolbar.setTitle(getString(R.string.menu_alarm) + "\u2009" + time);
+    }
+
+    private void syncAlarmTabClockUpdater() {
+        stopAlarmTabClockUpdater();
+        if (shouldShowAlarmTabClockInToolbar()) {
+            mAlarmTabClockUpdater.run();
+        }
+    }
+
+    private void stopAlarmTabClockUpdater() {
+        if (mBinding != null) {
+            mBinding.contentView.removeCallbacks(mAlarmTabClockUpdater);
         }
     }
 
