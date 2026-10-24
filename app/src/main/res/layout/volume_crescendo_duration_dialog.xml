@@ -3,75 +3,56 @@
     SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/scroll_view"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="?attr/dialogPreferredPadding"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/crescendo_value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:paddingBottom="8dp"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        tools:text="15 s" />
+
+    <com.google.android.material.slider.Slider
+        android:id="@+id/crescendo_slider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:stepSize="1"
+        app:labelBehavior="gone"
+        tools:value="10"
+        tools:valueFrom="0"
+        tools:valueTo="28" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="?attr/dialogPreferredPadding"
-        android:orientation="vertical">
+        android:orientation="horizontal">
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/text_input_layout_minutes"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/edit_minutes"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="top"
-                android:hint="@string/label_minutes"
-                android:inputType="number"
-                android:maxLength="2"
-                tools:ignore="TextContrastCheck" />
-
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/text_input_layout_seconds"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/crescendo_slider_min_label"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:paddingTop="16dp">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/edit_seconds"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/label_seconds"
-                android:inputType="number"
-                android:maxLength="2"
-                tools:ignore="TextContrastCheck" />
-
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.divider.MaterialDivider
-            android:id="@+id/divider"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:layout_marginBottom="6dp"
-            app:dividerColor="?attr/colorOutline" />
-
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/crescendo_off_button"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackground"
-            android:button="@null"
-            android:drawableStart="@drawable/ic_selector_checkbox"
-            android:drawablePadding="20dp"
+            android:layout_weight="1"
             android:text="@string/label_off"
-            android:textSize="16sp"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:textColor="?android:attr/textColorSecondary" />
+
+        <TextView
+            android:id="@+id/crescendo_slider_max_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textAppearance="?android:attr/textAppearanceSmall"
             android:textColor="?android:attr/textColorSecondary"
-            tools:ignore="RtlSymmetry"
-            tools:checked="true" />
+            tools:text="3 min" />
 
     </LinearLayout>
 
-</androidx.core.widget.NestedScrollView>
+</LinearLayout>

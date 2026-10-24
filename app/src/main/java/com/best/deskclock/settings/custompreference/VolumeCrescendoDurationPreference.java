@@ -10,6 +10,7 @@ import android.util.AttributeSet;
 import androidx.preference.DialogPreference;
 
 import com.best.deskclock.R;
+import com.best.deskclock.utils.VolumeCrescendoDurationSteps;
 
 public class VolumeCrescendoDurationPreference extends DialogPreference {
 
@@ -27,24 +28,7 @@ public class VolumeCrescendoDurationPreference extends DialogPreference {
 
     @Override
     public CharSequence getSummary() {
-        int seconds = getVolumeCrescendoDuration();
-
-        if (seconds == DEFAULT_VOLUME_CRESCENDO_DURATION) {
-            return getContext().getString(R.string.label_off);
-        }
-
-        int m = seconds / 60;
-        int s = seconds % 60;
-
-        if (m > 0 && s > 0) {
-            String minutesString = getContext().getResources().getQuantityString(R.plurals.minutes, m, m);
-            String secondsString = getContext().getResources().getQuantityString(R.plurals.seconds, s, s);
-            return String.format("%s %s", minutesString, secondsString);
-        } else if (m > 0) {
-            return getContext().getResources().getQuantityString(R.plurals.minutes, m, m);
-        } else {
-            return getContext().getResources().getQuantityString(R.plurals.seconds, s, s);
-        }
+        return VolumeCrescendoDurationSteps.formatDuration(getContext(), getVolumeCrescendoDuration());
     }
 
     /**
