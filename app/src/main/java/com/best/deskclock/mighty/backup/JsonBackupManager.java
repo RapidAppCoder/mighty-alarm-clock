@@ -32,12 +32,14 @@ import java.util.Locale;
  * user-selected folder (via {@code ACTION_OPEN_DOCUMENT_TREE}). No ZIP is used; plain
  * {@code .json} files are written directly into the folder.
  * <p>
- * Two kinds of files are written on every export:
+ * Two kinds of files are written on every export (both include the configured exchange
+ * device name so several devices can share one backup folder safely):
  * <ul>
- *     <li>A dated file, e.g. {@code alarms-Pixel-2026-07-22_16-30-00.json}, including the
- *     configured exchange device name, rotated so that only the most recent
- *     {@value #MAX_DATED_BACKUPS} dated files are kept.</li>
- *     <li>{@code alarms-latest.json}, always overwritten with the most recent export.</li>
+ *     <li>A dated file, e.g. {@code alarms-Pixel-2026-07-22_16-30-00.json}, rotated so
+ *     that only the most recent {@value #MAX_DATED_BACKUPS} dated files
+ *     <em>for this device</em> are kept.</li>
+ *     <li>A latest alias, e.g. {@code alarms-Pixel-latest.json}, always overwritten with
+ *     the most recent export from this device.</li>
  * </ul>
  */
 public final class JsonBackupManager {
@@ -48,7 +50,8 @@ public final class JsonBackupManager {
     public static final String KEY_INTERVAL_HOURS = "backup_interval_hours";
 
     private static final int MAX_DATED_BACKUPS = 14;
-    private static final String LATEST_FILE_NAME = "alarms-latest.json";
+    /** Legacy shared latest name from older builds; removed on export. */
+    private static final String LEGACY_LATEST_FILE_NAME = "alarms-latest.json";
     private static final String MIME_JSON = "application/json";
 
     private JsonBackupManager() {
@@ -106,10 +109,14 @@ public final class JsonBackupManager {
 
             final String dateStamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
             final String devicePart = ExchangeManager.sanitizeFileNamePart(ExchangeManager.getDeviceName(context));
-            writeJsonFile(context, dir, "alarms-" + devicePart + "-" + dateStamp + ".json", json);
-            writeJsonFile(context, dir, LATEST_FILE_NAME, json);
+            final String filePrefix = "alarms-" + devicePart + "-";
+            final String latestFileName = filePrefix + "latest.json";
 
-            rotateOldBackups(dir);
+            writeJsonFile(context, dir, filePrefix + dateStamp + ".json", json);
+            writeJsonFile(context, dir, latestFileName, json);
+            deleteIfPresent(dir, LEGACY_LATEST_FILE_NAME);
+
+            rotateOldBackups(dir, filePrefix, latestFileName);
 
             LogUtils.i("JsonBackupManager: export completed successfully");
             return true;
@@ -121,10 +128,7 @@ public final class JsonBackupManager {
 
     private static void writeJsonFile(Context context, DocumentFile dir, String name, JSONObject json)
         throws IOException, JSONException {
-        final DocumentFile existing = dir.findFile(name);
-        if (existing != null) {
-            existing.delete();
-        }
+        deleteIfPresent(dir, name);
 
         final DocumentFile file = dir.createFile(MIME_JSON, name);
         if (file == null) {
@@ -140,11 +144,25 @@ public final class JsonBackupManager {
         }
     }
 
-    private static void rotateOldBackups(DocumentFile dir) {
+    private static void deleteIfPresent(DocumentFile dir, String name) {
+        final DocumentFile existing = dir.findFile(name);
+        if (existing != null) {
+            existing.delete();
+        }
+    }
+
+    /**
+     * Keeps at most {@link #MAX_DATED_BACKUPS} dated backups for this device. Other devices'
+     * files and this device's {@code *-latest.json} alias are left untouched.
+     */
+    private static void rotateOldBackups(DocumentFile dir, String filePrefix, String latestFileName) {
         final List<DocumentFile> dated = new ArrayList<>();
         for (DocumentFile file : dir.listFiles()) {
             final String name = file.getName();
-            if (name != null && name.startsWith("alarms-") && name.endsWith(".json") && !name.equals(LATEST_FILE_NAME)) {
+            if (name != null
+                && name.startsWith(filePrefix)
+                && name.endsWith(".json")
+                && !name.equals(latestFileName)) {
                 dated.add(file);
             }
         }
