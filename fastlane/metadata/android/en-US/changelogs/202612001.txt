@@ -7,3 +7,4 @@ Tags: create, color, and delete from the assign dialog.
 Stats & event log with time filters and jump to alarm.
 Shake intensity test; smoother volume crescendo and timer progress.
 New alarms default to one-time (no repeat, no wake window).
+JSON backups use per-device file names so several devices can share a folder.

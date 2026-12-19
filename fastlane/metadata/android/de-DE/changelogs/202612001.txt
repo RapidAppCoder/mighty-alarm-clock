@@ -7,3 +7,4 @@ Tags: Anlegen, Einfärben und Löschen im Zuweisen-Dialog.
 Statistik & Ereignisprotokoll mit Zeitraumfilter und Sprung zum Wecker.
 Schüttel-Intensität testen; flüssigeres Lautstärke-Crescendo und Timer.
 Neue Wecker standardmäßig einmalig (ohne Wiederholung, ohne Weckfenster).
+JSON-Backups nutzen gerätebezogene Dateinamen, damit mehrere Geräte denselben Ordner teilen können.

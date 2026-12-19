@@ -9,8 +9,8 @@ android {
         applicationId = "de.huttersoft.mightyalarmclock"
         minSdk = 23
         targetSdk = 36
-        versionCode = 202610001
-        versionName = '2026.10.001'
+        versionCode = 202612001
+        versionName = '2026.12.001'
     }
 
     def keystorePropertiesFile = rootProject.file("keystore.properties")
