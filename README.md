@@ -16,7 +16,8 @@ Application ID: `de.huttersoft.mightyalarmclock` (installs side-by-side with the
 
 # 📥 Download
 
-Fork builds are not yet published on F-Droid. Build from source or use local APKs.
+- **F-Droid:** [AlarmClock Deluxe](https://f-droid.org/packages/de.huttersoft.mightyalarmclock/)
+- Or build from source / use GitHub release APKs.
 
 > [!NOTE]  
 > **Build variants:**
